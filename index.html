@@ -216,15 +216,15 @@
 
   <!-- Trivia Modal -->
   <div id="triviaModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="bg-emerald-900 text-white px-5 py-3.5 flex items-center justify-between">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-emerald-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2">
           <span id="qCategoryBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-slate-900">童軍知識</span>
           <span id="qDifficultyBadge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-700 text-emerald-100">中等</span>
         </div>
         <span id="qRewardBadge" class="text-sm font-extrabold text-amber-300">獎金 NT$5,000</span>
       </div>
-      <div class="p-5 space-y-4">
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
         <div class="flex items-center justify-between gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
           <span class="text-[11px] font-bold text-slate-600">切換本站題型：</span>
           <div class="flex gap-1.5">
@@ -238,11 +238,11 @@
         </div>
         <div id="qOptions" class="grid grid-cols-1 gap-2"></div>
         <div id="qFeedback" class="hidden rounded-xl p-3 text-xs leading-relaxed"></div>
-        <div class="flex justify-end">
-          <button id="btnTriviaContinue" type="button" class="hidden px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-bold transition">
-            繼續購地決策 →
-          </button>
-        </div>
+      </div>
+      <div id="triviaFooter" class="hidden px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+        <button id="btnTriviaContinue" type="button" class="hidden px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-bold transition shadow">
+          繼續購地決策 →
+        </button>
       </div>
     </div>
   </div>
@@ -1787,6 +1787,7 @@ function doPost(e) {
       feedbackEl.classList.add('hidden');
       const continueBtn = document.getElementById('btnTriviaContinue');
       continueBtn.classList.add('hidden');
+      document.getElementById('triviaFooter').classList.add('hidden');
 
       const optsEl = document.getElementById('qOptions');
       optsEl.innerHTML = '';
@@ -1820,6 +1821,7 @@ function doPost(e) {
           }
           feedbackEl.classList.remove('hidden');
           continueBtn.classList.remove('hidden');
+          document.getElementById('triviaFooter').classList.remove('hidden');
           renderPlayers();
         });
         optsEl.appendChild(btn);
