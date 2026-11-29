@@ -113,16 +113,21 @@
         <!-- Station cells rendered dynamically -->
         <div class="board-center bg-white rounded-xl border border-emerald-200 p-4 flex flex-col items-center justify-between text-center shadow-inner">
           <div class="w-full flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-2">
-            <span class="font-semibold text-emerald-800">第 <span id="turnCounter">1</span> 回合</span>
+            <span class="font-semibold text-emerald-800">自由行動模式（累計 <span id="turnCounter">0</span> 次擲骰）</span>
             <span id="activePlayerBadge" class="inline-flex items-center gap-1.5 font-bold text-slate-800"></span>
           </div>
 
-          <div class="my-3 flex flex-col items-center gap-2">
+          <div class="w-full pt-2">
+            <div class="text-[11px] text-slate-500 mb-1.5 font-semibold">選擇要操作的小隊（免依序等待，可隨時擲骰）：</div>
+            <div id="quickTeamSwitcher" class="flex flex-wrap justify-center gap-1.5"></div>
+          </div>
+
+          <div class="my-2.5 flex flex-col items-center gap-2">
             <div id="diceVisual" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-900 text-white flex items-center justify-center text-3xl font-black shadow-lg border-2 border-amber-300 select-none">
               🎲
             </div>
             <p id="statusHint" class="text-sm font-medium text-slate-700 max-w-xs">
-              輪到 <span class="font-bold text-emerald-800" id="hintPlayerName">藍鯨小隊</span>，請擲骰子決定前進步數！
+              目前操作：<span class="font-bold text-emerald-800" id="hintPlayerName">藍鯨小隊</span>，隨時可擲骰前進！
             </p>
           </div>
 
@@ -165,8 +170,8 @@
         <div class="flex items-start gap-2">
           <span class="p-1.5 rounded-lg bg-violet-100 text-violet-800 shrink-0"><i data-lucide="layers" class="w-4 h-4"></i></span>
           <div>
-            <p class="font-bold text-slate-800">土地可重複購買</p>
-            <p class="text-slate-500">同站可疊加持股與過路費</p>
+            <p class="font-bold text-slate-800">各隊獨立購地</p>
+            <p class="text-slate-500">不同隊可買同站，每隊限購1次</p>
           </div>
         </div>
       </div>
@@ -1458,7 +1463,7 @@ function doPost(e) {
       questions: JSON.parse(JSON.stringify(INITIAL_QUESTIONS)),
       players: JSON.parse(JSON.stringify(DEFAULT_PLAYERS)),
       currentPlayerIdx: 0,
-      turn: 1,
+      turn: 0,
       isAnimating: false,
       selectedStationIdx: 1,
       enableToll: true,
@@ -1578,6 +1583,21 @@ function doPost(e) {
       });
 
       const activeP = state.players[state.currentPlayerIdx];
+      const switcher = document.getElementById('quickTeamSwitcher');
+      if (switcher) {
+        switcher.innerHTML = state.players.map((p, idx) => {
+          const isSel = idx === state.currentPlayerIdx;
+          return `<button type="button" data-select-team="${idx}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition ${isSel ? 'bg-emerald-800 text-white shadow-sm ring-2 ring-amber-400' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}"><span class="w-2 h-2 rounded-full" style="background:${p.color}"></span>${p.name}</button>`;
+        }).join('');
+        switcher.querySelectorAll('[data-select-team]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (state.isAnimating) return;
+            state.currentPlayerIdx = Number(btn.getAttribute('data-select-team'));
+            renderBoard();
+            renderPlayers();
+          });
+        });
+      }
       document.getElementById('turnCounter').textContent = state.turn;
       document.getElementById('activePlayerBadge').innerHTML = `
         <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${activeP.color}"></span>
@@ -1595,13 +1615,13 @@ function doPost(e) {
         const ownedValue = state.stations.reduce((acc, s) => acc + s.owners.filter((o) => o === p.name).length * s.price, 0);
         const stationName = state.stations[p.pos].name;
         return `
-          <div class="p-2.5 rounded-xl border ${isCurrent ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2">
+          <button type="button" data-card-team="${idx}" class="w-full text-left p-2.5 rounded-xl border transition ${isCurrent ? 'border-amber-400 bg-amber-50/60 ring-1 ring-amber-300' : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100'} flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="w-7 h-7 rounded-full text-white font-black text-xs flex items-center justify-center shrink-0 shadow" style="background:${p.color}">${p.name.slice(0, 1)}</span>
               <div class="min-w-0">
                 <div class="text-xs font-bold text-slate-900 truncate flex items-center gap-1.5">
                   ${p.name}
-                  ${isCurrent ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-200 text-amber-900">行動中</span>' : ''}
+                  ${isCurrent ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-200 text-amber-900">操作中</span>' : ''}
                 </div>
                 <div class="text-[11px] text-slate-500 truncate">📍 ${stationName}・土地 ${ownedCount} 筆</div>
               </div>
@@ -1610,9 +1630,17 @@ function doPost(e) {
               <div class="text-xs font-extrabold text-emerald-700">${fmt(p.cash)}</div>
               <div class="text-[10px] text-slate-400">總資產 ${fmt(p.cash + ownedValue)}</div>
             </div>
-          </div>
+          </button>
         `;
       }).join('');
+      list.querySelectorAll('[data-card-team]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.isAnimating) return;
+          state.currentPlayerIdx = Number(btn.getAttribute('data-card-team'));
+          renderBoard();
+          renderPlayers();
+        });
+      });
     }
 
     function renderInspector() {
@@ -1860,24 +1888,31 @@ function doPost(e) {
       document.getElementById('buyLandmark').textContent = station.landmark;
       document.getElementById('buyAnnounced').textContent = `${fmt(station.announcedVal)} / ㎡`;
       document.getElementById('buyPrice').textContent = fmt(station.price);
-      document.getElementById('buyCount').textContent = `${station.purchaseCount} 次（可重複購買）`;
+      const alreadyOwned = station.owners.includes(player.name);
+      document.getElementById('buyCount').textContent = `${station.purchaseCount} 隊持有（不同隊可共買，每隊限 1 次）`;
       document.getElementById('buyCash').textContent = fmt(player.cash);
 
       const canAfford = player.cash >= station.price;
+      const canBuy = !alreadyOwned && canAfford;
       const confirmBtn = document.getElementById('btnConfirmBuy');
-      confirmBtn.disabled = !canAfford;
+      confirmBtn.disabled = !canBuy;
+      confirmBtn.textContent = alreadyOwned ? '本隊已購買過此站' : '購買該站土地';
 
-      document.getElementById('buyHintText').textContent = canAfford
-        ? `資金充足！購買後將新增 1 筆「${station.name}」土地持有紀錄，過路費收益將同步疊加。`
-        : `目前現金不足 ${fmt(station.price)}，無法購買該站土地，請點擊暫不購買結束本回合。`;
+      if (alreadyOwned) {
+        document.getElementById('buyHintText').textContent = `「${player.name}」已持有「${station.name}」，同一小隊每站限購一次，請點擊暫不購買結束回合。`;
+      } else if (canAfford) {
+        document.getElementById('buyHintText').textContent = `資金充足！購買後「${player.name}」將成為「${station.name}」地主之一（其他小隊仍可購買）。`;
+      } else {
+        document.getElementById('buyHintText').textContent = `目前現金不足 ${fmt(station.price)}，無法購買該站土地，請點擊暫不購買結束本回合。`;
+      }
 
       confirmBtn.onclick = () => {
-        if (player.cash < station.price) return;
+        if (station.owners.includes(player.name) || player.cash < station.price) return;
         player.cash -= station.price;
         station.purchaseCount += 1;
         station.owners.push(player.name);
-        showToast(`${player.name} 成功購入「${station.name}」（累計第 ${station.purchaseCount} 筆）！`, 'success');
-        addLog(player.name, '購買土地', station.name, -station.price, `花費 ${fmt(station.price)} 購入第 ${station.purchaseCount} 筆產權`);
+        showToast(`${player.name} 成功購入「${station.name}」（目前共 ${station.purchaseCount} 隊持有）！`, 'success');
+        addLog(player.name, '購買土地', station.name, -station.price, `花費 ${fmt(station.price)} 購入車站產權（每隊限購 1 次）`);
         closeBuyModal();
         finishTurn();
       };
@@ -1899,8 +1934,7 @@ function doPost(e) {
     }
 
     function finishTurn() {
-      state.currentPlayerIdx = (state.currentPlayerIdx + 1) % state.players.length;
-      if (state.currentPlayerIdx === 0) state.turn += 1;
+      state.turn += 1;
       state.isAnimating = false;
       syncAllToSheet();
       renderBoard();
@@ -2047,7 +2081,7 @@ function doPost(e) {
         state.stations = JSON.parse(JSON.stringify(INITIAL_STATIONS));
         state.players = state.players.map((p) => ({ ...p, pos: 0, cash: 15000 }));
         state.currentPlayerIdx = 0;
-        state.turn = 1;
+        state.turn = 0;
         state.isAnimating = false;
         state.logs = [];
         addLog('系統', '開局重置', '起點｜童軍總部', 0, '雙北捷運鐵道大富翁新局開始');
