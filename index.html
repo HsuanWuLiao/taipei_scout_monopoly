@@ -225,6 +225,13 @@
         <span id="qRewardBadge" class="text-sm font-extrabold text-amber-300">獎金 NT$5,000</span>
       </div>
       <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
+          <span class="text-[11px] font-bold text-slate-600">切換本站題型：</span>
+          <div class="flex gap-1.5">
+            <button id="btnPickScout" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition"></button>
+            <button id="btnPickHistory" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition"></button>
+          </div>
+        </div>
         <div>
           <p id="qStationSubtitle" class="text-xs font-semibold text-emerald-700 mb-1"></p>
           <h3 id="qText" class="text-base font-bold text-slate-900 leading-relaxed"></h3>
@@ -1746,11 +1753,28 @@ function doPost(e) {
       openTriviaModal(player, station);
     }
 
-    function openTriviaModal(player, station) {
-      const pool = state.questions.filter((q) => q.stationId === station.id);
-      const q = pool.length > 0
-        ? pool[Math.floor(Math.random() * pool.length)]
+    function openTriviaModal(player, station, forcedCategory = null) {
+      const stationPool = state.questions.filter((q) => q.stationId === station.id);
+      const scoutPool = stationPool.filter((q) => q.category === '童軍知識');
+      const historyPool = stationPool.filter((q) => q.category === '文史知識');
+      const pool = forcedCategory
+        ? stationPool.filter((q) => q.category === forcedCategory)
+        : stationPool;
+      const activePool = pool.length > 0 ? pool : stationPool;
+      const q = activePool.length > 0
+        ? activePool[Math.floor(Math.random() * activePool.length)]
         : state.questions[Math.floor(Math.random() * state.questions.length)];
+
+      const btnScout = document.getElementById('btnPickScout');
+      const btnHistory = document.getElementById('btnPickHistory');
+      btnScout.textContent = `童軍知識 (${scoutPool.length})`;
+      btnHistory.textContent = `文史知識 (${historyPool.length})`;
+      btnScout.disabled = scoutPool.length === 0;
+      btnHistory.disabled = historyPool.length === 0;
+      btnScout.className = `px-2.5 py-1 rounded-lg text-xs font-bold transition ${q.category === '童軍知識' ? 'bg-emerald-700 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-emerald-50'}`;
+      btnHistory.className = `px-2.5 py-1 rounded-lg text-xs font-bold transition ${q.category === '文史知識' ? 'bg-amber-500 text-slate-950' : 'bg-white text-slate-700 border border-slate-300 hover:bg-amber-50'}`;
+      btnScout.onclick = () => openTriviaModal(player, station, '童軍知識');
+      btnHistory.onclick = () => openTriviaModal(player, station, '文史知識');
 
       const reward = calcQuestionReward(station.price, q.difficulty);
       document.getElementById('qCategoryBadge').textContent = q.category;
@@ -1778,6 +1802,8 @@ function doPost(e) {
         btn.textContent = `${['A', 'B', 'C', 'D'][i]}. ${optText}`;
         btn.addEventListener('click', () => {
           optsEl.querySelectorAll('button').forEach((b) => (b.disabled = true));
+          document.getElementById('btnPickScout').disabled = true;
+          document.getElementById('btnPickHistory').disabled = true;
           const isCorrect = optText === correctText;
           if (isCorrect) {
             btn.className = 'w-full text-left px-4 py-2.5 rounded-xl border-2 border-emerald-600 bg-emerald-100 text-sm font-bold text-emerald-900';
