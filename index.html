@@ -225,11 +225,11 @@
         <span id="qRewardBadge" class="text-sm font-extrabold text-amber-300">獎金 NT$5,000</span>
       </div>
       <div class="p-5 space-y-4 overflow-y-auto flex-1">
-        <div class="flex items-center justify-between gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
-          <span class="text-[11px] font-bold text-slate-600">切換本站題型：</span>
-          <div class="flex gap-1.5">
-            <button id="btnPickScout" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition"></button>
-            <button id="btnPickHistory" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition"></button>
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs">
+          <span id="qProgressLabel" class="font-bold text-slate-800">第 1 / 6 題</span>
+          <div class="flex items-center gap-2 text-[11px] font-semibold">
+            <span id="qScoutCount" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">童軍 0/3</span>
+            <span id="qHistoryCount" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">文史 0/3</span>
           </div>
         </div>
         <div>
@@ -1753,87 +1753,104 @@ function doPost(e) {
       openTriviaModal(player, station);
     }
 
-    function openTriviaModal(player, station, forcedCategory = null) {
+    function openTriviaModal(player, station) {
       const stationPool = state.questions.filter((q) => q.stationId === station.id);
-      const scoutPool = stationPool.filter((q) => q.category === '童軍知識');
-      const historyPool = stationPool.filter((q) => q.category === '文史知識');
-      const pool = forcedCategory
-        ? stationPool.filter((q) => q.category === forcedCategory)
-        : stationPool;
-      const activePool = pool.length > 0 ? pool : stationPool;
-      const q = activePool.length > 0
-        ? activePool[Math.floor(Math.random() * activePool.length)]
-        : state.questions[Math.floor(Math.random() * state.questions.length)];
-
-      const btnScout = document.getElementById('btnPickScout');
-      const btnHistory = document.getElementById('btnPickHistory');
-      btnScout.textContent = `童軍知識 (${scoutPool.length})`;
-      btnHistory.textContent = `文史知識 (${historyPool.length})`;
-      btnScout.disabled = scoutPool.length === 0;
-      btnHistory.disabled = historyPool.length === 0;
-      btnScout.className = `px-2.5 py-1 rounded-lg text-xs font-bold transition ${q.category === '童軍知識' ? 'bg-emerald-700 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-emerald-50'}`;
-      btnHistory.className = `px-2.5 py-1 rounded-lg text-xs font-bold transition ${q.category === '文史知識' ? 'bg-amber-500 text-slate-950' : 'bg-white text-slate-700 border border-slate-300 hover:bg-amber-50'}`;
-      btnScout.onclick = () => openTriviaModal(player, station, '童軍知識');
-      btnHistory.onclick = () => openTriviaModal(player, station, '文史知識');
-
-      const reward = calcQuestionReward(station.price, q.difficulty);
-      document.getElementById('qCategoryBadge').textContent = q.category;
-      document.getElementById('qDifficultyBadge').textContent = q.difficulty;
-      document.getElementById('qRewardBadge').textContent = `獎金 ${fmt(reward)}`;
-      document.getElementById('qStationSubtitle').textContent = `抵達站點：${station.name}（地價 ${fmt(station.price)}｜${station.landmark}）`;
-      document.getElementById('qText').textContent = q.q;
-
-      const feedbackEl = document.getElementById('qFeedback');
-      feedbackEl.classList.add('hidden');
-      const continueBtn = document.getElementById('btnTriviaContinue');
-      continueBtn.classList.add('hidden');
-      document.getElementById('triviaFooter').classList.add('hidden');
-
-      const optsEl = document.getElementById('qOptions');
-      optsEl.innerHTML = '';
-
-      // Shuffle options while tracking correct text
-      const correctText = q.options[q.ans];
-      const shuffled = [...q.options].sort(() => Math.random() - 0.5);
-
-      shuffled.forEach((optText, i) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'w-full text-left px-4 py-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-sm font-medium text-slate-800 transition';
-        btn.textContent = `${['A', 'B', 'C', 'D'][i]}. ${optText}`;
-        btn.addEventListener('click', () => {
-          optsEl.querySelectorAll('button').forEach((b) => (b.disabled = true));
-          document.getElementById('btnPickScout').disabled = true;
-          document.getElementById('btnPickHistory').disabled = true;
-          const isCorrect = optText === correctText;
-          if (isCorrect) {
-            btn.className = 'w-full text-left px-4 py-2.5 rounded-xl border-2 border-emerald-600 bg-emerald-100 text-sm font-bold text-emerald-900';
-            player.cash += reward;
-            feedbackEl.className = 'rounded-xl p-3 text-xs leading-relaxed bg-emerald-50 text-emerald-900 border border-emerald-200';
-            feedbackEl.innerHTML = `<strong>答對了！獲得 ${fmt(reward)}</strong><br/>${q.exp}`;
-            addLog(player.name, '答題成功', station.name, reward, `${q.category}（${q.difficulty}）進帳 ${fmt(reward)}`);
-            if (typeof confetti === 'function') confetti({ particleCount: 45, spread: 55, origin: { y: 0.7 } });
-          } else {
-            btn.className = 'w-full text-left px-4 py-2.5 rounded-xl border-2 border-rose-500 bg-rose-50 text-sm font-bold text-rose-900';
-            feedbackEl.className = 'rounded-xl p-3 text-xs leading-relaxed bg-rose-50 text-rose-900 border border-rose-200';
-            feedbackEl.innerHTML = `<strong>答錯了！正解為「${correctText}」</strong><br/>${q.exp}`;
-            addLog(player.name, '答題失敗', station.name, 0, `${q.category}（${q.difficulty}）未獲獎金`);
-          }
-          feedbackEl.classList.remove('hidden');
-          continueBtn.classList.remove('hidden');
-          document.getElementById('triviaFooter').classList.remove('hidden');
-          renderPlayers();
-        });
-        optsEl.appendChild(btn);
-      });
-
-      continueBtn.onclick = () => {
-        document.getElementById('triviaModal').classList.add('hidden');
-        document.getElementById('triviaModal').classList.remove('flex');
+      const scoutQs = stationPool.filter((q) => q.category === '童軍知識').slice(0, 3);
+      const historyQs = stationPool.filter((q) => q.category === '文史知識').slice(0, 3);
+      const queue = [...scoutQs, ...historyQs];
+      if (queue.length === 0) {
         openBuyModal(player, station);
-      };
+        return;
+      }
+
+      let currentIdx = 0;
+      let scoutDone = 0;
+      let historyDone = 0;
+      let stationEarned = 0;
 
       const modal = document.getElementById('triviaModal');
+      const feedbackEl = document.getElementById('qFeedback');
+      const continueBtn = document.getElementById('btnTriviaContinue');
+      const footerEl = document.getElementById('triviaFooter');
+      const optsEl = document.getElementById('qOptions');
+
+      function renderQuestion() {
+        const q = queue[currentIdx];
+        const reward = calcQuestionReward(station.price, q.difficulty);
+
+        document.getElementById('qProgressLabel').textContent = `第 ${currentIdx + 1} / ${queue.length} 題（本站累計 ${fmt(stationEarned)}）`;
+        document.getElementById('qScoutCount').textContent = `童軍 ${scoutDone}/${scoutQs.length}`;
+        document.getElementById('qHistoryCount').textContent = `文史 ${historyDone}/${historyQs.length}`;
+        document.getElementById('qCategoryBadge').textContent = q.category;
+        document.getElementById('qDifficultyBadge').textContent = q.difficulty;
+        document.getElementById('qRewardBadge').textContent = `本題獎金 ${fmt(reward)}`;
+        document.getElementById('qStationSubtitle').textContent = `抵達站點：${station.name}（地價 ${fmt(station.price)}｜${station.landmark}）`;
+        document.getElementById('qText').textContent = q.q;
+
+        feedbackEl.classList.add('hidden');
+        continueBtn.classList.add('hidden');
+        footerEl.classList.add('hidden');
+        optsEl.innerHTML = '';
+
+        const correctText = q.options[q.ans];
+        const shuffled = [...q.options].sort(() => Math.random() - 0.5);
+
+        shuffled.forEach((optText, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full text-left px-4 py-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-sm font-medium text-slate-800 transition';
+          btn.textContent = `${['A', 'B', 'C', 'D'][i]}. ${optText}`;
+          btn.addEventListener('click', () => {
+            optsEl.querySelectorAll('button').forEach((b) => (b.disabled = true));
+            if (q.category === '童軍知識') scoutDone += 1;
+            else historyDone += 1;
+
+            const isCorrect = optText === correctText;
+            if (isCorrect) {
+              btn.className = 'w-full text-left px-4 py-2.5 rounded-xl border-2 border-emerald-600 bg-emerald-100 text-sm font-bold text-emerald-900';
+              player.cash += reward;
+              stationEarned += reward;
+              feedbackEl.className = 'rounded-xl p-3 text-xs leading-relaxed bg-emerald-50 text-emerald-900 border border-emerald-200';
+              feedbackEl.innerHTML = `<strong>答對了！獲得 ${fmt(reward)}</strong><br/>${q.exp}`;
+              addLog(player.name, '答題成功', station.name, reward, `${q.category}（${q.difficulty}）進帳 ${fmt(reward)}`);
+              if (typeof confetti === 'function') confetti({ particleCount: 40, spread: 50, origin: { y: 0.7 } });
+            } else {
+              btn.className = 'w-full text-left px-4 py-2.5 rounded-xl border-2 border-rose-500 bg-rose-50 text-sm font-bold text-rose-900';
+              feedbackEl.className = 'rounded-xl p-3 text-xs leading-relaxed bg-rose-50 text-rose-900 border border-rose-200';
+              feedbackEl.innerHTML = `<strong>答錯了！正解為「${correctText}」</strong><br/>${q.exp}`;
+              addLog(player.name, '答題失敗', station.name, 0, `${q.category}（${q.difficulty}）未獲獎金`);
+            }
+
+            document.getElementById('qProgressLabel').textContent = `第 ${currentIdx + 1} / ${queue.length} 題（本站累計 ${fmt(stationEarned)}）`;
+            document.getElementById('qScoutCount').textContent = `童軍 ${scoutDone}/${scoutQs.length}`;
+            document.getElementById('qHistoryCount').textContent = `文史 ${historyDone}/${historyQs.length}`;
+
+            const hasNext = currentIdx < queue.length - 1;
+            continueBtn.textContent = hasNext
+              ? `下一題（${currentIdx + 2} / ${queue.length}）→`
+              : `完成 ${queue.length} 題，進入購地決策 →`;
+
+            feedbackEl.classList.remove('hidden');
+            continueBtn.classList.remove('hidden');
+            footerEl.classList.remove('hidden');
+            renderPlayers();
+          });
+          optsEl.appendChild(btn);
+        });
+
+        continueBtn.onclick = () => {
+          if (currentIdx < queue.length - 1) {
+            currentIdx += 1;
+            renderQuestion();
+          } else {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            openBuyModal(player, station);
+          }
+        };
+      }
+
+      renderQuestion();
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
