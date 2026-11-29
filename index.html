@@ -89,6 +89,10 @@
           <i data-lucide="table" class="w-3.5 h-3.5"></i>
           Google Sheet 設定
         </button>
+        <button id="btnToggleToll" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-400 hover:bg-amber-300 text-slate-950 transition shadow-sm">
+          <i data-lucide="coins" class="w-3.5 h-3.5"></i>
+          <span id="tollToggleLabel">過路費：開啟</span>
+        </button>
         <button id="btnPlayersModal" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white transition">
           <i data-lucide="users" class="w-3.5 h-3.5"></i>
           小隊設定
@@ -278,6 +282,13 @@
         <button id="btnClosePlayersModal" type="button" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div class="p-5 space-y-3">
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+          <div>
+            <div class="text-xs font-bold text-slate-800">踩到他隊土地收取過路費</div>
+            <div class="text-[11px] text-slate-500">關閉後踩到他人車站免付過路費</div>
+          </div>
+          <input id="chkEnableToll" type="checkbox" checked class="w-4 h-4 accent-emerald-700 rounded cursor-pointer" />
+        </label>
         <div id="playersEditRows" class="space-y-2"></div>
         <div class="flex items-center justify-between pt-2">
           <button id="btnAddPlayer" type="button" class="text-xs font-bold text-emerald-700 hover:underline">+ 新增小隊（最多 4 隊）</button>
@@ -1443,6 +1454,7 @@ function doPost(e) {
       turn: 1,
       isAnimating: false,
       selectedStationIdx: 1,
+      enableToll: true,
       gasUrl: '',
       logs: []
     };
@@ -1616,7 +1628,7 @@ function doPost(e) {
           </div>
         </div>
         <p><span class="font-semibold text-slate-700">鄰近地標：</span>${st.landmark}</p>
-        <p><span class="font-semibold text-slate-700">單次過路費基準：</span>${fmt(st.baseToll)}（依他隊持股數倍增）</p>
+        <p><span class="font-semibold text-slate-700">單次過路費基準：</span>${state.enableToll ? `${fmt(st.baseToll)}（依他隊持股數倍增）` : '<span class="text-slate-400 line-through">' + fmt(st.baseToll) + '</span> <span class="text-amber-700 font-semibold">（已設定免收過路費）</span>'}</p>
         ${st.id !== 'S01' ? `<p><span class="font-semibold text-slate-700">答題獎金（依地價連動）：</span>簡單 ${fmt(calcQuestionReward(st.price, '簡單'))} ／ 中等 ${fmt(calcQuestionReward(st.price, '中等'))} ／ 困難 ${fmt(calcQuestionReward(st.price, '困難'))}</p>` : ''}
         <p><span class="font-semibold text-slate-700">累計購買次數：</span>${st.purchaseCount} 次 ${st.owners.length ? `（${st.owners.join('、')}）` : '（尚無小隊持有）'}</p>
         ${st.id !== 'S01' ? `<p><span class="font-semibold text-slate-700">站點題庫配置：</span>童軍知識 ${state.questions.filter(q => q.stationId === st.id && q.category === '童軍知識').length} 題 ／ 文史知識 ${state.questions.filter(q => q.stationId === st.id && q.category === '文史知識').length} 題</p>` : ''}
@@ -1639,6 +1651,20 @@ function doPost(e) {
           <span class="text-[10px] text-slate-400 shrink-0">${l.time}</span>
         </div>
       `).join('');
+    }
+
+    function updateTollUI() {
+      const btn = document.getElementById('btnToggleToll');
+      const label = document.getElementById('tollToggleLabel');
+      const chk = document.getElementById('chkEnableToll');
+      if (state.enableToll) {
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-400 hover:bg-amber-300 text-slate-950 transition shadow-sm';
+        label.textContent = '過路費：開啟';
+      } else {
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-800 hover:bg-emerald-700 text-emerald-200 border border-emerald-600 transition';
+        label.textContent = '過路費：關閉';
+      }
+      if (chk) chk.checked = state.enableToll;
     }
 
     function updateSyncBadge() {
@@ -1694,8 +1720,8 @@ function doPost(e) {
     function onLandStation(player, station, rolled) {
       addLog(player.name, '擲骰移動', station.name, 0, `擲出 ${rolled} 點，抵達「${station.name}」`);
 
-      // Check toll if landed on station with other owners
-      if (station.id !== 'S01' && station.owners.length > 0) {
+      // Check toll if enabled and landed on station with other owners
+      if (state.enableToll && station.id !== 'S01' && station.owners.length > 0) {
         const otherOwners = station.owners.filter((o) => o !== player.name);
         if (otherOwners.length > 0) {
           const totalToll = station.baseToll * otherOwners.length;
@@ -1839,6 +1865,8 @@ function doPost(e) {
 
     // --- Modals & Actions ---
     function openPlayersModal() {
+      const chk = document.getElementById('chkEnableToll');
+      if (chk) chk.checked = state.enableToll;
       const rows = document.getElementById('playersEditRows');
       const renderRows = () => {
         rows.innerHTML = state.players.map((p, idx) => `
@@ -1875,9 +1903,13 @@ function doPost(e) {
           const val = inp.value.trim();
           if (val) state.players[idx].name = val;
         });
+        const chk = document.getElementById('chkEnableToll');
+        if (chk) state.enableToll = chk.checked;
+        updateTollUI();
         document.getElementById('playersModal').classList.add('hidden');
         document.getElementById('playersModal').classList.remove('flex');
         renderBoard();
+        renderInspector();
         renderPlayers();
         showToast('小隊設定已更新', 'success');
       };
@@ -1916,6 +1948,13 @@ function doPost(e) {
     // --- Event Bindings ---
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('btnRollDice').addEventListener('click', handleRollDice);
+      document.getElementById('btnToggleToll').addEventListener('click', () => {
+        state.enableToll = !state.enableToll;
+        updateTollUI();
+        renderInspector();
+        addLog('系統', '規則調整', '-', 0, state.enableToll ? '已開啟「收取過路費」規則' : '已關閉「收取過路費」規則（免付過路費）');
+        showToast(state.enableToll ? '已開啟：踩到他隊土地需付過路費' : '已關閉：目前免收過路費', 'info');
+      });
       document.getElementById('btnSyncNow').addEventListener('click', syncFromSheet);
       document.getElementById('btnPlayersModal').addEventListener('click', openPlayersModal);
       document.getElementById('btnClosePlayersModal').addEventListener('click', () => {
@@ -1938,7 +1977,8 @@ function doPost(e) {
         const url = document.getElementById('gasUrlInput').value.trim();
         state.gasUrl = url;
         try { localStorage.setItem('scout_monopoly_gas_url', url); } catch (_) {}
-        updateSyncBadge();
+        updateTollUI();
+      updateSyncBadge();
         if (url) syncFromSheet();
         else showToast('已切換回本機演示模式', 'info');
       });
