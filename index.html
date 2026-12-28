@@ -189,6 +189,7 @@
           </h2>
           <button id="btnToggleSortPlayers" type="button" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">排序：預設</button>
         </div>
+        <div id="leaderHighlights" class="grid grid-cols-3 gap-1.5 mb-2.5"></div>
         <div class="mb-2.5">
           <input id="playerSearchInput" type="search" placeholder="搜尋小隊名稱或站點…" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
@@ -1808,12 +1809,61 @@ function doPost(e) {
       const countBadge = document.getElementById('playersCountBadge');
       if (countBadge) countBadge.textContent = `${state.players.length} 隊`;
 
-      const keyword = (state.playerSearch || '').trim().toLowerCase();
-      let entries = state.players.map((p, idx) => {
+      const allEntries = state.players.map((p, idx) => {
         const ownedCount = state.stations.reduce((acc, s) => acc + s.owners.filter((o) => o === p.name).length, 0);
         const ownedValue = state.stations.reduce((acc, s) => acc + s.owners.filter((o) => o === p.name).length * s.price, 0);
         return { p, idx, ownedCount, ownedValue, totalAsset: p.cash + ownedValue, stationName: state.stations[p.pos].name };
       });
+
+      // Compute top leaders across ALL teams (independent of search filter)
+      const maxLand = Math.max(0, ...allEntries.map((e) => e.ownedCount));
+      const maxCash = Math.max(0, ...allEntries.map((e) => e.p.cash));
+      const maxAsset = Math.max(0, ...allEntries.map((e) => e.totalAsset));
+
+      const landKings = maxLand > 0 ? allEntries.filter((e) => e.ownedCount === maxLand) : [];
+      const cashKings = allEntries.filter((e) => e.p.cash === maxCash);
+      const monopolyKings = allEntries.filter((e) => e.totalAsset === maxAsset);
+
+      const landKingSet = new Set(landKings.map((e) => e.idx));
+      const cashKingSet = new Set(cashKings.map((e) => e.idx));
+      const monopolyKingSet = new Set(monopolyKings.map((e) => e.idx));
+
+      const leaderBox = document.getElementById('leaderHighlights');
+      if (leaderBox) {
+        const formatLeader = (kings, label, valText, cardClass, labelClass, emptyText) => {
+          const allNames = kings.map((k) => k.p.name).join('、');
+          const mainName = kings.length === 0
+            ? emptyText
+            : (kings.length === 1 ? kings[0].p.name : `${kings[0].p.name} 等${kings.length}隊`);
+          const targetIdx = kings.length > 0 ? kings[0].idx : -1;
+          return `
+            <button type="button" data-leader-idx="${targetIdx}" ${targetIdx < 0 ? 'disabled' : ''} title="${allNames || emptyText}" class="text-left rounded-xl p-2 border transition ${cardClass} ${targetIdx >= 0 ? 'hover:shadow-sm cursor-pointer' : 'opacity-75 cursor-default'} min-w-0">
+              <div class="text-[10px] font-extrabold ${labelClass} truncate">${label}</div>
+              <div class="text-[11px] font-bold text-slate-900 truncate mt-0.5">${mainName}</div>
+              <div class="text-[10px] font-semibold text-slate-600 truncate">${valText}</div>
+            </button>
+          `;
+        };
+        leaderBox.innerHTML = [
+          formatLeader(landKings, '👑 地產王', maxLand > 0 ? `${maxLand} 筆土地` : '尚無購地', 'bg-violet-50 border-violet-200', 'text-violet-700', '待產生'),
+          formatLeader(cashKings, '💰 資產王', fmt(maxCash), 'bg-emerald-50 border-emerald-200', 'text-emerald-700', '待產生'),
+          formatLeader(monopolyKings, '🏆 大富翁', fmt(maxAsset), 'bg-amber-50 border-amber-300', 'text-amber-800', '待產生')
+        ].join('');
+        leaderBox.querySelectorAll('[data-leader-idx]').forEach((btn) => {
+          const tid = Number(btn.getAttribute('data-leader-idx'));
+          if (tid >= 0) {
+            btn.addEventListener('click', () => {
+              if (state.isAnimating) return;
+              state.currentPlayerIdx = tid;
+              renderBoard();
+              renderPlayers();
+            });
+          }
+        });
+      }
+
+      const keyword = (state.playerSearch || '').trim().toLowerCase();
+      let entries = [...allEntries];
 
       if (keyword) {
         entries = entries.filter((e) => e.p.name.toLowerCase().includes(keyword) || e.stationName.toLowerCase().includes(keyword));
@@ -1835,9 +1885,12 @@ function doPost(e) {
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="w-7 h-7 rounded-full text-white font-black text-xs flex items-center justify-center shrink-0 shadow" style="background:${p.color}">${state.playerSortByAsset ? rankIdx + 1 : p.name.slice(0, 1)}</span>
               <div class="min-w-0">
-                <div class="text-xs font-bold text-slate-900 truncate flex items-center gap-1.5">
-                  ${p.name}
-                  ${isCurrent ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-200 text-amber-900">操作中</span>' : ''}
+                <div class="text-xs font-bold text-slate-900 truncate flex flex-wrap items-center gap-1">
+                  <span>${p.name}</span>
+                  ${monopolyKingSet.has(idx) ? '<span class="text-[9px] px-1 py-0.2 rounded bg-amber-200 text-amber-900 font-bold">大富翁</span>' : ''}
+                  ${landKingSet.has(idx) ? '<span class="text-[9px] px-1 py-0.2 rounded bg-violet-200 text-violet-900 font-bold">地產王</span>' : ''}
+                  ${cashKingSet.has(idx) ? '<span class="text-[9px] px-1 py-0.2 rounded bg-emerald-200 text-emerald-900 font-bold">資產王</span>' : ''}
+                  ${isCurrent ? '<span class="text-[9px] px-1 py-0.2 rounded bg-slate-800 text-white">操作中</span>' : ''}
                 </div>
                 <div class="text-[11px] text-slate-500 truncate">📍 ${stationName}・土地 ${ownedCount} 筆</div>
               </div>
