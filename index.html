@@ -181,14 +181,18 @@
     <aside class="lg:col-span-4 flex flex-col gap-4">
       <!-- Players Card -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center justify-between mb-2">
           <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
             <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i>
             小隊資產與位置
+            <span id="playersCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">2 隊</span>
           </h2>
-          <span class="text-xs text-slate-400">點選棋盤可看車站詳情</span>
+          <button id="btnToggleSortPlayers" type="button" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">排序：預設</button>
         </div>
-        <div id="playersList" class="space-y-2.5"></div>
+        <div class="mb-2.5">
+          <input id="playerSearchInput" type="search" placeholder="搜尋小隊名稱或站點…" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div id="playersList" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
       </div>
 
       <!-- Selected Station Details -->
@@ -285,15 +289,15 @@
 
   <!-- Players Setup Modal -->
   <div id="playersModal" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
         <h3 class="font-bold text-sm flex items-center gap-2">
           <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
-          參賽小隊管理（2–4 隊）
+          參賽小隊管理（不限隊數，支援 50+ 隊）
         </h3>
         <button id="btnClosePlayersModal" type="button" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-      <div class="p-5 space-y-3">
+      <div class="p-5 space-y-3 overflow-y-auto flex-1">
         <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
           <div>
             <div class="text-xs font-bold text-slate-800">踩到他隊土地收取過路費</div>
@@ -301,11 +305,34 @@
           </div>
           <input id="chkEnableToll" type="checkbox" checked class="w-4 h-4 accent-emerald-700 rounded cursor-pointer" />
         </label>
-        <div id="playersEditRows" class="space-y-2"></div>
-        <div class="flex items-center justify-between pt-2">
-          <button id="btnAddPlayer" type="button" class="text-xs font-bold text-emerald-700 hover:underline">+ 新增小隊（最多 4 隊）</button>
-          <button id="btnSavePlayers" type="button" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">儲存並套用</button>
+
+        <!-- Batch Add / Paste Import -->
+        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5 text-xs">
+          <div class="font-bold text-emerald-900 flex items-center justify-between">
+            <span>批次新增 / 匯入小隊名單</span>
+            <span id="modalTeamsCount" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-emerald-800 border border-emerald-200">目前 2 隊</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-slate-600">快速產生共</span>
+            <input id="batchCountInput" type="number" min="2" max="300" value="50" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-center" />
+            <span class="text-slate-600">隊</span>
+            <button id="btnBatchGenerate" type="button" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold transition">補齊至指定隊數</button>
+          </div>
+          <div class="space-y-1.5">
+            <textarea id="batchNamesInput" rows="2" placeholder="或直接貼上名單（每行一隊，或用逗號分隔，可從 Excel / Google Sheet 複製）" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+            <div class="flex items-center justify-end gap-2">
+              <button id="btnBatchAppend" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold transition">附加匯入</button>
+              <button id="btnBatchReplace" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition">取代現有名單</button>
+            </div>
+          </div>
         </div>
+
+        <input id="modalPlayerFilter" type="search" placeholder="在下方列表中篩選小隊名稱…" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <div id="playersEditRows" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+        <button id="btnAddPlayer" type="button" class="text-xs font-bold text-emerald-700 hover:underline">+ 新增單一小隊</button>
+        <button id="btnSavePlayers" type="button" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold shadow">儲存並套用</button>
       </div>
     </div>
   </div>
@@ -1456,7 +1483,12 @@ function doPost(e) {
       { id: 'P2', name: '紅鷹小隊', color: '#dc2626', pos: 0, cash: 15000 }
     ];
 
-    const COLOR_PALETTE = ['#2563eb', '#dc2626', '#d97706', '#7c3aed'];
+    const COLOR_PALETTE = ['#2563eb', '#dc2626', '#d97706', '#7c3aed', '#059669', '#0891b2', '#db2777', '#4b5563'];
+    function getTeamColor(idx) {
+      if (idx < COLOR_PALETTE.length) return COLOR_PALETTE[idx];
+      const hue = Math.round((idx * 137.508) % 360);
+      return `hsl(${hue}, 68%, 44%)`;
+    }
 
     let state = {
       stations: JSON.parse(JSON.stringify(INITIAL_STATIONS)),
@@ -1467,6 +1499,8 @@ function doPost(e) {
       isAnimating: false,
       selectedStationIdx: 1,
       enableToll: true,
+      playerSearch: '',
+      playerSortByAsset: false,
       gasUrl: '',
       logs: []
     };
@@ -1569,7 +1603,8 @@ function doPost(e) {
           </div>
           <div class="flex items-center justify-between gap-1 min-h-[20px]">
             <div class="flex flex-wrap gap-1">
-              ${tokensHere.map((p) => `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black text-white shadow" style="background:${p.color}" title="${p.name}">${p.name.slice(0, 1)}</span>`).join('')}
+              ${tokensHere.slice(0, 5).map((p) => `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black text-white shadow" style="background:${p.color}" title="${p.name}">${p.name.slice(0, 1)}</span>`).join('')}
+              ${tokensHere.length > 5 ? `<span class="inline-flex items-center justify-center px-1.5 h-5 rounded-full text-[10px] font-bold bg-slate-800 text-white shadow" title="${tokensHere.map((p) => p.name).join('、')}">+${tokensHere.length - 5}</span>` : ''}
             </div>
             ${st.owners.length > 0 ? `<span class="text-[10px] text-slate-500 truncate max-w-[75px]" title="${st.owners.join('、')}">${st.owners[st.owners.length - 1]}${st.owners.length > 1 ? '等' : ''}</span>` : ''}
           </div>
@@ -1585,18 +1620,38 @@ function doPost(e) {
       const activeP = state.players[state.currentPlayerIdx];
       const switcher = document.getElementById('quickTeamSwitcher');
       if (switcher) {
-        switcher.innerHTML = state.players.map((p, idx) => {
-          const isSel = idx === state.currentPlayerIdx;
-          return `<button type="button" data-select-team="${idx}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition ${isSel ? 'bg-emerald-800 text-white shadow-sm ring-2 ring-amber-400' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}"><span class="w-2 h-2 rounded-full" style="background:${p.color}"></span>${p.name}</button>`;
-        }).join('');
-        switcher.querySelectorAll('[data-select-team]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            if (state.isAnimating) return;
-            state.currentPlayerIdx = Number(btn.getAttribute('data-select-team'));
-            renderBoard();
-            renderPlayers();
+        if (state.players.length <= 8) {
+          switcher.innerHTML = state.players.map((p, idx) => {
+            const isSel = idx === state.currentPlayerIdx;
+            return `<button type="button" data-select-team="${idx}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition ${isSel ? 'bg-emerald-800 text-white shadow-sm ring-2 ring-amber-400' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}"><span class="w-2 h-2 rounded-full" style="background:${p.color}"></span>${p.name}</button>`;
+          }).join('');
+          switcher.querySelectorAll('[data-select-team]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              if (state.isAnimating) return;
+              state.currentPlayerIdx = Number(btn.getAttribute('data-select-team'));
+              renderBoard();
+              renderPlayers();
+            });
           });
-        });
+        } else {
+          switcher.innerHTML = `
+            <div class="w-full max-w-xs flex items-center gap-1.5 mx-auto">
+              <select id="quickTeamSelect" class="flex-1 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                ${state.players.map((p, idx) => `<option value="${idx}" ${idx === state.currentPlayerIdx ? 'selected' : ''}>${p.name}（${state.stations[p.pos].name}）</option>`).join('')}
+              </select>
+              <span class="text-[11px] font-bold text-emerald-800 shrink-0">共 ${state.players.length} 隊</span>
+            </div>
+          `;
+          const sel = document.getElementById('quickTeamSelect');
+          if (sel) {
+            sel.addEventListener('change', () => {
+              if (state.isAnimating) return;
+              state.currentPlayerIdx = Number(sel.value);
+              renderBoard();
+              renderPlayers();
+            });
+          }
+        }
       }
       document.getElementById('turnCounter').textContent = state.turn;
       document.getElementById('activePlayerBadge').innerHTML = `
@@ -1609,15 +1664,35 @@ function doPost(e) {
 
     function renderPlayers() {
       const list = document.getElementById('playersList');
-      list.innerHTML = state.players.map((p, idx) => {
-        const isCurrent = idx === state.currentPlayerIdx;
+      const countBadge = document.getElementById('playersCountBadge');
+      if (countBadge) countBadge.textContent = `${state.players.length} 隊`;
+
+      const keyword = (state.playerSearch || '').trim().toLowerCase();
+      let entries = state.players.map((p, idx) => {
         const ownedCount = state.stations.reduce((acc, s) => acc + s.owners.filter((o) => o === p.name).length, 0);
         const ownedValue = state.stations.reduce((acc, s) => acc + s.owners.filter((o) => o === p.name).length * s.price, 0);
-        const stationName = state.stations[p.pos].name;
+        return { p, idx, ownedCount, ownedValue, totalAsset: p.cash + ownedValue, stationName: state.stations[p.pos].name };
+      });
+
+      if (keyword) {
+        entries = entries.filter((e) => e.p.name.toLowerCase().includes(keyword) || e.stationName.toLowerCase().includes(keyword));
+      }
+      if (state.playerSortByAsset) {
+        entries.sort((a, b) => b.totalAsset - a.totalAsset);
+      }
+
+      if (entries.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">找不到符合條件的小隊</p>';
+        return;
+      }
+
+      list.innerHTML = entries.map((e, rankIdx) => {
+        const { p, idx, ownedCount, totalAsset, stationName } = e;
+        const isCurrent = idx === state.currentPlayerIdx;
         return `
           <button type="button" data-card-team="${idx}" class="w-full text-left p-2.5 rounded-xl border transition ${isCurrent ? 'border-amber-400 bg-amber-50/60 ring-1 ring-amber-300' : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100'} flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="w-7 h-7 rounded-full text-white font-black text-xs flex items-center justify-center shrink-0 shadow" style="background:${p.color}">${p.name.slice(0, 1)}</span>
+              <span class="w-7 h-7 rounded-full text-white font-black text-xs flex items-center justify-center shrink-0 shadow" style="background:${p.color}">${state.playerSortByAsset ? rankIdx + 1 : p.name.slice(0, 1)}</span>
               <div class="min-w-0">
                 <div class="text-xs font-bold text-slate-900 truncate flex items-center gap-1.5">
                   ${p.name}
@@ -1628,7 +1703,7 @@ function doPost(e) {
             </div>
             <div class="text-right shrink-0">
               <div class="text-xs font-extrabold text-emerald-700">${fmt(p.cash)}</div>
-              <div class="text-[10px] text-slate-400">總資產 ${fmt(p.cash + ownedValue)}</div>
+              <div class="text-[10px] text-slate-400">總資產 ${fmt(totalAsset)}</div>
             </div>
           </button>
         `;
@@ -1665,7 +1740,7 @@ function doPost(e) {
         <p><span class="font-semibold text-slate-700">鄰近地標：</span>${st.landmark}</p>
         <p><span class="font-semibold text-slate-700">單次過路費基準：</span>${state.enableToll ? `${fmt(st.baseToll)}（依他隊持股數倍增）` : '<span class="text-slate-400 line-through">' + fmt(st.baseToll) + '</span> <span class="text-amber-700 font-semibold">（已設定免收過路費）</span>'}</p>
         ${st.id !== 'S01' ? `<p><span class="font-semibold text-slate-700">答題獎金（依地價連動）：</span>簡單 ${fmt(calcQuestionReward(st.price, '簡單'))} ／ 中等 ${fmt(calcQuestionReward(st.price, '中等'))} ／ 困難 ${fmt(calcQuestionReward(st.price, '困難'))}</p>` : ''}
-        <p><span class="font-semibold text-slate-700">累計購買次數：</span>${st.purchaseCount} 次 ${st.owners.length ? `（${st.owners.join('、')}）` : '（尚無小隊持有）'}</p>
+        <div><span class="font-semibold text-slate-700">持有小隊（${st.purchaseCount} 隊）：</span>${st.owners.length ? `<div class="mt-1 max-h-20 overflow-y-auto bg-slate-50 rounded-lg border border-slate-100 p-1.5 text-[11px] text-slate-600 leading-relaxed">${st.owners.join('、')}</div>` : '<span class="text-slate-400">尚無小隊持有</span>'}</div>
         ${st.id !== 'S01' ? `<p><span class="font-semibold text-slate-700">站點題庫配置：</span>童軍知識 ${state.questions.filter(q => q.stationId === st.id && q.category === '童軍知識').length} 題 ／ 文史知識 ${state.questions.filter(q => q.stationId === st.id && q.category === '文史知識').length} 題</p>` : ''}
       `;
     }
@@ -1947,14 +2022,32 @@ function doPost(e) {
       const chk = document.getElementById('chkEnableToll');
       if (chk) chk.checked = state.enableToll;
       const rows = document.getElementById('playersEditRows');
+      const filterInp = document.getElementById('modalPlayerFilter');
+      const modalCount = document.getElementById('modalTeamsCount');
+      if (filterInp) filterInp.value = '';
+
       const renderRows = () => {
-        rows.innerHTML = state.players.map((p, idx) => `
+        if (modalCount) modalCount.textContent = `目前 ${state.players.length} 隊`;
+        const kw = (filterInp ? filterInp.value : '').trim().toLowerCase();
+        const visible = state.players
+          .map((p, idx) => ({ p, idx }))
+          .filter(({ p }) => !kw || p.name.toLowerCase().includes(kw));
+
+        rows.innerHTML = visible.map(({ p, idx }) => `
           <div class="flex items-center gap-2">
             <span class="w-5 h-5 rounded-full shrink-0" style="background:${p.color}"></span>
             <input data-pidx="${idx}" type="text" value="${p.name}" class="player-name-input flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold" />
             ${state.players.length > 2 ? `<button type="button" data-del="${idx}" class="del-player-btn text-xs text-rose-600 hover:underline px-1">移除</button>` : ''}
           </div>
-        `).join('');
+        `).join('') || '<p class="text-xs text-slate-400 text-center py-2">無符合條件的小隊</p>';
+
+        rows.querySelectorAll('.player-name-input').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            const idx = Number(inp.getAttribute('data-pidx'));
+            state.players[idx].name = inp.value;
+          });
+        });
+
         rows.querySelectorAll('.del-player-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             const idx = Number(btn.getAttribute('data-del'));
@@ -1966,21 +2059,68 @@ function doPost(e) {
       };
       renderRows();
 
+      if (filterInp) filterInp.oninput = renderRows;
+
       document.getElementById('btnAddPlayer').onclick = () => {
-        if (state.players.length >= 4) {
-          showToast('最多支援 4 支小隊同時對戰', 'warn');
+        const n = state.players.length + 1;
+        state.players.push({ id: `P${n}`, name: `第${n}小隊`, color: getTeamColor(n - 1), pos: 0, cash: 15000 });
+        renderRows();
+        rows.scrollTop = rows.scrollHeight;
+      };
+
+      document.getElementById('btnBatchGenerate').onclick = () => {
+        const target = Math.max(2, Math.min(300, Number(document.getElementById('batchCountInput').value) || 50));
+        if (state.players.length >= target) {
+          showToast(`目前已達 ${state.players.length} 隊，無需再補齊`, 'info');
           return;
         }
-        const n = state.players.length + 1;
-        state.players.push({ id: `P${n}`, name: `第${n}小隊`, color: COLOR_PALETTE[(n - 1) % 4], pos: 0, cash: 15000 });
+        let added = 0;
+        while (state.players.length < target) {
+          const n = state.players.length + 1;
+          state.players.push({ id: `P${n}`, name: `第${n}小隊`, color: getTeamColor(n - 1), pos: 0, cash: 15000 });
+          added += 1;
+        }
         renderRows();
+        showToast(`已補齊 ${added} 隊，目前共 ${state.players.length} 隊！`, 'success');
+      };
+
+      const parseNames = () => {
+        const raw = document.getElementById('batchNamesInput').value || '';
+        return raw.split(/[\n,，、]+/).map((s) => s.trim()).filter(Boolean);
+      };
+
+      document.getElementById('btnBatchAppend').onclick = () => {
+        const names = parseNames();
+        if (names.length === 0) {
+          showToast('請先在文字框貼上至少 1 個小隊名稱', 'warn');
+          return;
+        }
+        names.forEach((name) => {
+          const n = state.players.length + 1;
+          state.players.push({ id: `P${n}`, name, color: getTeamColor(n - 1), pos: 0, cash: 15000 });
+        });
+        document.getElementById('batchNamesInput').value = '';
+        renderRows();
+        showToast(`已附加匯入 ${names.length} 支小隊！`, 'success');
+      };
+
+      document.getElementById('btnBatchReplace').onclick = () => {
+        const names = parseNames();
+        if (names.length < 2) {
+          showToast('取代名單至少需要輸入 2 個小隊名稱', 'warn');
+          return;
+        }
+        state.players = names.map((name, i) => ({ id: `P${i + 1}`, name, color: getTeamColor(i), pos: 0, cash: 15000 }));
+        state.currentPlayerIdx = 0;
+        document.getElementById('batchNamesInput').value = '';
+        renderRows();
+        showToast(`已取代為新的 ${names.length} 支小隊名單！`, 'success');
       };
 
       document.getElementById('btnSavePlayers').onclick = () => {
-        rows.querySelectorAll('.player-name-input').forEach((inp) => {
-          const idx = Number(inp.getAttribute('data-pidx'));
-          const val = inp.value.trim();
-          if (val) state.players[idx].name = val;
+        state.players.forEach((p, idx) => {
+          const val = (p.name || '').trim();
+          p.name = val || `第${idx + 1}小隊`;
         });
         const chk = document.getElementById('chkEnableToll');
         if (chk) state.enableToll = chk.checked;
@@ -1990,7 +2130,7 @@ function doPost(e) {
         renderBoard();
         renderInspector();
         renderPlayers();
-        showToast('小隊設定已更新', 'success');
+        showToast(`小隊設定已更新（共 ${state.players.length} 隊）`, 'success');
       };
 
       const modal = document.getElementById('playersModal');
@@ -2036,6 +2176,21 @@ function doPost(e) {
       });
       document.getElementById('btnSyncNow').addEventListener('click', syncFromSheet);
       document.getElementById('btnPlayersModal').addEventListener('click', openPlayersModal);
+      const searchInp = document.getElementById('playerSearchInput');
+      if (searchInp) {
+        searchInp.addEventListener('input', () => {
+          state.playerSearch = searchInp.value;
+          renderPlayers();
+        });
+      }
+      const sortBtn = document.getElementById('btnToggleSortPlayers');
+      if (sortBtn) {
+        sortBtn.addEventListener('click', () => {
+          state.playerSortByAsset = !state.playerSortByAsset;
+          sortBtn.textContent = state.playerSortByAsset ? '排序：資產排行' : '排序：預設';
+          renderPlayers();
+        });
+      }
       document.getElementById('btnClosePlayersModal').addEventListener('click', () => {
         document.getElementById('playersModal').classList.add('hidden');
         document.getElementById('playersModal').classList.remove('flex');
