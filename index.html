@@ -156,7 +156,7 @@
         <div class="flex items-start gap-2">
           <span class="p-1.5 rounded-lg bg-sky-100 text-sky-800 shrink-0"><i data-lucide="help-circle" class="w-4 h-4"></i></span>
           <div>
-            <p class="font-bold text-slate-800">雙領域問答</p>
+            <p class="font-bold text-slate-800">圖文雙領域問答</p>
             <p class="text-slate-500">童軍/文史題賺 NT$1k–10k</p>
           </div>
         </div>
@@ -241,8 +241,9 @@
             <span id="qHistoryCount" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">文史 0/3</span>
           </div>
         </div>
-        <div>
-          <p id="qStationSubtitle" class="text-xs font-semibold text-emerald-700 mb-1"></p>
+        <div class="space-y-2.5">
+          <p id="qStationSubtitle" class="text-xs font-semibold text-emerald-700"></p>
+          <div id="qMediaBox" class="rounded-xl overflow-hidden border border-slate-200 bg-slate-100"></div>
           <h3 id="qText" class="text-base font-bold text-slate-900 leading-relaxed"></h3>
         </div>
         <div id="qOptions" class="grid grid-cols-1 gap-2"></div>
@@ -253,6 +254,15 @@
           繼續購地決策 →
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="imageLightbox" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm items-center justify-center p-4">
+    <div class="relative max-w-3xl w-full flex flex-col items-center gap-2">
+      <button id="btnCloseLightbox" type="button" class="self-end px-3 py-1.5 rounded-full bg-white/90 text-slate-900 text-xs font-bold hover:bg-white shadow">關閉放大檢視 ✕</button>
+      <img id="lightboxImg" src="" alt="題目附圖放大檢視" class="max-h-[78vh] w-auto max-w-full rounded-xl shadow-2xl border border-white/20 object-contain bg-white" />
+      <p id="lightboxCaption" class="text-xs text-slate-200 text-center"></p>
     </div>
   </div>
 
@@ -1484,6 +1494,137 @@ function doPost(e) {
     ];
 
     const COLOR_PALETTE = ['#2563eb', '#dc2626', '#d97706', '#7c3aed', '#059669', '#0891b2', '#db2777', '#4b5563'];
+    function normalizeImageUrl(rawUrl) {
+      const u = String(rawUrl || '').trim();
+      if (!u) return '';
+      const driveFileMatch = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (driveFileMatch) return `https://drive.google.com/uc?export=view&id=${driveFileMatch[1]}`;
+      const driveIdMatch = u.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+      if (driveIdMatch) return `https://drive.google.com/uc?export=view&id=${driveIdMatch[1]}`;
+      return u;
+    }
+
+    function escapeXml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function buildQuestionSvgCard(q, station) {
+      const isScout = q.category === '童軍知識';
+      const txt = q.q || '';
+      const bgStart = isScout ? '#064e3b' : '#1e3a8a';
+      const bgEnd = isScout ? '#047857' : '#0f766e';
+      const accent = isScout ? '#fbbf24' : '#38bdf8';
+
+      // Choose a crisp thematic icon motif based on question keywords
+      let motif = '';
+      if (isScout) {
+        if (/指北針|方位角|北極星|等高線|定向|地圖|步測/.test(txt)) {
+          motif = `<circle cx="480" cy="95" r="46" fill="none" stroke="${accent}" stroke-width="2.5" stroke-opacity="0.85"/>
+                   <polygon points="480,58 489,95 480,104 471,95" fill="${accent}"/>
+                   <polygon points="480,132 489,95 480,86 471,95" fill="#e2e8f0" fill-opacity="0.8"/>
+                   <text x="480" y="45" text-anchor="middle" fill="#fef3c7" font-size="11" font-weight="700">N 0°</text>
+                   <text x="536" y="99" text-anchor="middle" fill="#fef3c7" font-size="11" font-weight="700">E 90°</text>`;
+        } else if (/繩結|平結|稱人結|雙套結|方回結|雙半結/.test(txt)) {
+          motif = `<path d="M435,95 C450,55 485,55 480,95 C475,135 510,135 525,95" fill="none" stroke="${accent}" stroke-width="9" stroke-linecap="round"/>
+                   <path d="M440,115 C460,80 500,80 520,115" fill="none" stroke="#fef3c7" stroke-width="6" stroke-linecap="round" stroke-opacity="0.85"/>`;
+        } else if (/生火|營火|瓦斯|炊事|淨水/.test(txt)) {
+          motif = `<path d="M480,48 C508,78 512,110 480,126 C448,110 452,78 480,48 Z" fill="${accent}"/>
+                   <path d="M480,76 C495,94 496,112 480,120 C464,112 465,94 480,76 Z" fill="#fef3c7"/>
+                   <rect x="445" y="128" width="70" height="8" rx="4" fill="#d97706"/>
+                   <rect x="453" y="138" width="54" height="7" rx="3.5" fill="#92400e"/>`;
+        } else if (/急救|扭傷|燙傷|包紮|RICE|避雷/.test(txt)) {
+          motif = `<rect x="440" y="55" width="80" height="80" rx="18" fill="#ffffff" fill-opacity="0.16" stroke="#fef3c7" stroke-width="2"/>
+                   <rect x="470" y="71" width="20" height="48" rx="4" fill="${accent}"/>
+                   <rect x="456" y="85" width="48" height="20" rx="4" fill="${accent}"/>`;
+        } else if (/追蹤記號/.test(txt)) {
+          motif = `<circle cx="480" cy="95" r="38" fill="none" stroke="${accent}" stroke-width="6"/>
+                   <circle cx="480" cy="95" r="8" fill="#fef3c7"/>`;
+        } else {
+          motif = `<polygon points="480,48 532,135 428,135" fill="none" stroke="${accent}" stroke-width="4" stroke-linejoin="round"/>
+                   <line x1="480" y1="48" x2="480" y2="135" stroke="#fef3c7" stroke-width="2" stroke-opacity="0.7"/>
+                   <polygon points="480,98 502,135 458,135" fill="${accent}" fill-opacity="0.35"/>`;
+        }
+      } else {
+        // Local history & transit motif
+        if (/鐵路|車站|平溪|文湖線|捷運/.test(txt)) {
+          motif = `<rect x="432" y="62" width="96" height="58" rx="12" fill="#ffffff" fill-opacity="0.16" stroke="${accent}" stroke-width="2.5"/>
+                   <rect x="444" y="74" width="32" height="20" rx="4" fill="#e0f2fe"/>
+                   <rect x="484" y="74" width="32" height="20" rx="4" fill="#e0f2fe"/>
+                   <circle cx="452" cy="108" r="5" fill="${accent}"/>
+                   <circle cx="508" cy="108" r="5" fill="${accent}"/>
+                   <line x1="422" y1="132" x2="538" y2="132" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/>`;
+        } else if (/101|高樓|大樓|北流|市政/.test(txt)) {
+          motif = `<rect x="466" y="38" width="28" height="22" rx="3" fill="${accent}"/>
+                   <rect x="460" y="62" width="40" height="26" rx="3" fill="#bae6fd" fill-opacity="0.85"/>
+                   <rect x="454" y="90" width="52" height="26" rx="3" fill="#e0f2fe" fill-opacity="0.75"/>
+                   <rect x="448" y="118" width="64" height="22" rx="3" fill="#ffffff" fill-opacity="0.5"/>
+                   <line x1="480" y1="20" x2="480" y2="38" stroke="${accent}" stroke-width="3"/>`;
+        } else {
+          motif = `<path d="M430,86 L480,50 L530,86" fill="none" stroke="${accent}" stroke-width="5" stroke-linejoin="round"/>
+                   <rect x="444" y="88" width="72" height="44" rx="4" fill="#ffffff" fill-opacity="0.16" stroke="#bae6fd" stroke-width="2"/>
+                   <rect x="470" y="106" width="20" height="26" rx="3" fill="${accent}" fill-opacity="0.85"/>`;
+        }
+      }
+
+      const tagLabel = isScout ? 'SCOUT KNOWLEDGE｜童軍知識圖卡' : 'LOCAL HERITAGE｜雙北文史圖卡';
+      const svg = `<svg viewBox="0 0 600 180" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto block">
+        <defs>
+          <linearGradient id="bgGrad_${escapeXml(q.id)}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${bgStart}"/>
+            <stop offset="100%" stop-color="${bgEnd}"/>
+          </linearGradient>
+        </defs>
+        <rect width="600" height="180" fill="url(#bgGrad_${escapeXml(q.id)})"/>
+        <circle cx="520" cy="40" r="90" fill="#ffffff" fill-opacity="0.06"/>
+        <circle cx="80" cy="170" r="85" fill="#ffffff" fill-opacity="0.05"/>
+        <text x="26" y="38" fill="${accent}" font-size="11" font-weight="700" letter-spacing="1">${escapeXml(tagLabel)}</text>
+        <text x="26" y="82" fill="#ffffff" font-size="24" font-weight="800">${escapeXml(station.name)}</text>
+        <text x="26" y="110" fill="#e2e8f0" font-size="13" font-weight="500">${escapeXml(station.landmark)}</text>
+        <rect x="26" y="128" width="84" height="24" rx="12" fill="#ffffff" fill-opacity="0.18"/>
+        <text x="68" y="144" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">${escapeXml(q.difficulty)}難度</text>
+        <rect x="118" y="128" width="110" height="24" rx="12" fill="${accent}" fill-opacity="0.92"/>
+        <text x="173" y="144" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="800">${escapeXml(station.city)}・${escapeXml(station.line)}</text>
+        ${motif}
+      </svg>`;
+      return svg;
+    }
+
+    function openImageLightbox(src, caption) {
+      const lb = document.getElementById('imageLightbox');
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightboxCaption').textContent = caption || '';
+      lb.classList.remove('hidden');
+      lb.classList.add('flex');
+    }
+
+    function renderQuestionMedia(q, station) {
+      const box = document.getElementById('qMediaBox');
+      if (!box) return;
+      const cleanUrl = normalizeImageUrl(q.imageUrl);
+      const caption = q.imageCaption || `${station.name}｜${q.category}參考圖文`;
+      if (cleanUrl) {
+        box.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = cleanUrl;
+        img.alt = caption;
+        img.className = 'w-full max-h-52 object-cover cursor-zoom-in block bg-white';
+        img.title = '點擊放大檢視圖片';
+        img.addEventListener('click', () => openImageLightbox(cleanUrl, caption));
+        img.addEventListener('error', () => {
+          box.innerHTML = buildQuestionSvgCard(q, station) +
+            `<div class="px-3 py-1.5 bg-slate-800 text-slate-200 text-[11px] flex items-center justify-between"><span>${escapeXml(caption)}</span><span class="text-amber-300">已改用預設圖卡</span></div>`;
+        });
+        box.appendChild(img);
+        const capEl = document.createElement('div');
+        capEl.className = 'px-3 py-1.5 bg-slate-800 text-slate-100 text-[11px] flex items-center justify-between';
+        capEl.innerHTML = `<span>${escapeXml(caption)}</span><span class="text-emerald-300 font-semibold">點擊圖片放大</span>`;
+        box.appendChild(capEl);
+      } else {
+        box.innerHTML = buildQuestionSvgCard(q, station) +
+          `<div class="px-3 py-1.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between"><span>${escapeXml(caption)}</span><span>可在 Google Sheet 新增 Image_URL 欄位替換實景照</span></div>`;
+      }
+    }
+
     function getTeamColor(idx) {
       if (idx < COLOR_PALETTE.length) return COLOR_PALETTE[idx];
       const hue = Math.round((idx * 137.508) % 360);
@@ -1888,6 +2029,7 @@ function doPost(e) {
         document.getElementById('qDifficultyBadge').textContent = q.difficulty;
         document.getElementById('qRewardBadge').textContent = `本題獎金 ${fmt(reward)}`;
         document.getElementById('qStationSubtitle').textContent = `抵達站點：${station.name}（地價 ${fmt(station.price)}｜${station.landmark}）`;
+        renderQuestionMedia(q, station);
         document.getElementById('qText').textContent = q.q;
 
         feedbackEl.classList.add('hidden');
@@ -2155,7 +2297,31 @@ function doPost(e) {
             }
           });
         }
-        showToast('已從 Google Sheet 同步最新試算表資料！', 'success');
+        if (Array.isArray(data.questions) && data.questions.length > 0) {
+          const ansMap = { A: 0, B: 1, C: 2, D: 3, '0': 0, '1': 1, '2': 2, '3': 3 };
+          const syncedQs = data.questions
+            .filter((row) => row.Question && row.Station_ID)
+            .map((row, idx) => ({
+              id: row.Question_ID || `Q${String(idx + 1).padStart(2, '0')}`,
+              stationId: String(row.Station_ID).trim(),
+              category: String(row.Category || '童軍知識').trim(),
+              difficulty: String(row.Difficulty || '中等').trim(),
+              q: String(row.Question).trim(),
+              options: [
+                String(row.Option_A || ''),
+                String(row.Option_B || ''),
+                String(row.Option_C || ''),
+                String(row.Option_D || '')
+              ],
+              ans: ansMap[String(row.Correct_Answer || 'A').trim().toUpperCase()] ?? 0,
+              reward: Number(row.Reward_NTD || 0),
+              exp: String(row.Explanation || ''),
+              imageUrl: String(row.Image_URL || row.imageUrl || row['圖片網址'] || '').trim(),
+              imageCaption: String(row.Image_Caption || row.imageCaption || row['圖片說明'] || '').trim()
+            }));
+          if (syncedQs.length > 0) state.questions = syncedQs;
+        }
+        showToast(`已從 Google Sheet 同步（題庫共 ${state.questions.length} 題）！`, 'success');
         renderBoard();
         renderPlayers();
         renderInspector();
@@ -2201,6 +2367,17 @@ function doPost(e) {
         const m = document.getElementById('sheetModal');
         m.classList.remove('hidden');
         m.classList.add('flex');
+      });
+      document.getElementById('btnCloseLightbox').addEventListener('click', () => {
+        const lb = document.getElementById('imageLightbox');
+        lb.classList.add('hidden');
+        lb.classList.remove('flex');
+      });
+      document.getElementById('imageLightbox').addEventListener('click', (e) => {
+        if (e.target.id === 'imageLightbox') {
+          e.currentTarget.classList.add('hidden');
+          e.currentTarget.classList.remove('flex');
+        }
       });
       document.getElementById('btnCloseSheetModal').addEventListener('click', () => {
         document.getElementById('sheetModal').classList.add('hidden');
