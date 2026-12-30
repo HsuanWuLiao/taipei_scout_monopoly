@@ -155,7 +155,7 @@
               同步試算表
             </button>
           </div>
-          <div class="w-full flex gap-2 justify-center mt-2">
+          <div id="manualCardBtns" class="w-full flex gap-2 justify-center mt-2">
             <button id="btnDrawChance" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 font-bold text-xs transition">
               <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
               抽機會（<span id="chanceCountLabel">16</span>）
@@ -164,6 +164,39 @@
               <i data-lucide="star" class="w-3.5 h-3.5"></i>
               抽命運（<span id="fateCountLabel">16</span>）
             </button>
+          </div>
+          <div class="w-full flex items-center justify-center gap-1.5 mt-1.5 text-[11px]">
+            <label for="cardModeSelectBoard" class="text-slate-500 font-semibold shrink-0">機會／命運觸發：</label>
+            <select id="cardModeSelectBoard" class="px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-50 text-slate-800 font-semibold text-[11px] focus:outline-none focus:ring-2 focus:ring-amber-400">
+              <option value="both">兩者並行</option>
+              <option value="board">僅踩格自動觸發</option>
+              <option value="manual">僅手動抽卡</option>
+              <option value="dice_random">擲骰隨機出現（30%）</option>
+            </select>
+          </div>
+          <div class="w-full mt-2 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between text-[10px] text-slate-500 font-semibold mb-1 px-0.5">
+              <span>本隊特殊卡（各限用 1 次）</span>
+              <span id="activeDirBadge" class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-bold">↻ 順向</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1">
+              <button id="btnCardTurtle" type="button" class="px-1.5 py-1.5 rounded-lg border text-[11px] font-bold transition flex flex-col items-center leading-tight bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-900 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-400" title="固定只前進 1 步">
+                <span>🐢 烏龜卡</span>
+                <span class="text-[9px] font-normal opacity-80">前進1步</span>
+              </button>
+              <button id="btnCardReverse" type="button" class="px-1.5 py-1.5 rounded-lg border text-[11px] font-bold transition flex flex-col items-center leading-tight bg-sky-50 hover:bg-sky-100 border-sky-300 text-sky-900 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-400" title="反轉前進方向">
+                <span>🔄 迴轉卡</span>
+                <span class="text-[9px] font-normal opacity-80">改方向</span>
+              </button>
+              <button id="btnCardRemote" type="button" class="px-1.5 py-1.5 rounded-lg border text-[11px] font-bold transition flex flex-col items-center leading-tight bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-400" title="指定前進 1–6 步">
+                <span>🎛️ 遙控骰</span>
+                <span class="text-[9px] font-normal opacity-80">指定步數</span>
+              </button>
+              <button id="btnCardStay" type="button" class="px-1.5 py-1.5 rounded-lg border text-[11px] font-bold transition flex flex-col items-center leading-tight bg-violet-50 hover:bg-violet-100 border-violet-300 text-violet-900 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-400" title="停留本站再解一次題目">
+                <span>⏸️ 暫停卡</span>
+                <span class="text-[9px] font-normal opacity-80">再解一次</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -371,6 +404,12 @@
             <button type="button" data-preset="K" class="station-preset-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 font-semibold">安坑輕軌</button>
             <button type="button" id="btnAddChanceCell" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold">+ 機會格</button>
             <button type="button" id="btnAddFateCell" class="px-2 py-1 rounded-lg bg-fuchsia-100 hover:bg-fuchsia-200 text-fuchsia-950 font-bold">+ 命運格</button>
+            <select id="cardModeSelectModal" class="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 font-bold text-[11px] focus:outline-none focus:ring-2 focus:ring-amber-400" title="機會／命運觸發模式">
+              <option value="both">模式：兩者並行</option>
+              <option value="board">模式：僅踩格自動</option>
+              <option value="manual">模式：僅手動抽卡</option>
+              <option value="dice_random">模式：擲骰隨機（30%）</option>
+            </select>
             <button type="button" data-preset="TRA" class="station-preset-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 font-semibold">臺鐵雙北段</button>
           </div>
           <div id="catalogList" class="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-80 overflow-y-auto bg-slate-50/40"></div>
@@ -533,6 +572,30 @@ function doPost(e) {
         <button id="btnCardConfirm" type="button" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition">
           確認套用結果
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Remote Dice Picker Modal -->
+  <div id="remoteDiceModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full shadow-2xl overflow-hidden border-2 border-amber-400">
+      <div class="px-4 py-3 bg-amber-400 text-slate-950 flex items-center justify-between">
+        <div class="flex items-center gap-2 font-black text-sm">
+          <span>🎛️ 遙控骰子</span>
+          <span id="remoteDicePlayer" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-white/70"></span>
+        </div>
+        <button id="btnCloseRemoteDice" type="button" class="text-slate-900/70 hover:text-slate-950 font-bold text-sm">✕</button>
+      </div>
+      <div class="p-4 text-center space-y-3">
+        <p class="text-xs text-slate-600 font-semibold">請選擇要沿目前方向前進的步數（使用後扣除 1 張）：</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-remote-step="1" class="remote-step-btn py-3 rounded-xl bg-amber-50 hover:bg-amber-400 hover:text-slate-950 border border-amber-300 font-black text-lg text-amber-950 transition">1 步</button>
+          <button type="button" data-remote-step="2" class="remote-step-btn py-3 rounded-xl bg-amber-50 hover:bg-amber-400 hover:text-slate-950 border border-amber-300 font-black text-lg text-amber-950 transition">2 步</button>
+          <button type="button" data-remote-step="3" class="remote-step-btn py-3 rounded-xl bg-amber-50 hover:bg-amber-400 hover:text-slate-950 border border-amber-300 font-black text-lg text-amber-950 transition">3 步</button>
+          <button type="button" data-remote-step="4" class="remote-step-btn py-3 rounded-xl bg-amber-50 hover:bg-amber-400 hover:text-slate-950 border border-amber-300 font-black text-lg text-amber-950 transition">4 步</button>
+          <button type="button" data-remote-step="5" class="remote-step-btn py-3 rounded-xl bg-amber-50 hover:bg-amber-400 hover:text-slate-950 border border-amber-300 font-black text-lg text-amber-950 transition">5 步</button>
+          <button type="button" data-remote-step="6" class="remote-step-btn py-3 rounded-xl bg-amber-50 hover:bg-amber-400 hover:text-slate-950 border border-amber-300 font-black text-lg text-amber-950 transition">6 步</button>
+        </div>
       </div>
     </div>
   </div>
@@ -714,6 +777,7 @@ function doPost(e) {
       startStationId: 'S01',
       chanceDeck: [],
       fateDeck: [],
+      cardTriggerMode: 'both', // 'both' | 'board' | 'manual' | 'dice_random'
       selectedStationIdx: 1,
       enableToll: true,
       playerSearch: '',
@@ -791,6 +855,111 @@ function doPost(e) {
     }
 
     // --- Render Functions ---
+    function ensurePlayerProps(p) {
+      if (!p) return p;
+      if (p.dir !== 1 && p.dir !== -1) p.dir = 1;
+      if (!p.cards || typeof p.cards !== 'object') {
+        p.cards = { turtle: 1, reverse: 1, remote: 1, stay: 1 };
+      } else {
+        ['turtle', 'reverse', 'remote', 'stay'].forEach((k) => {
+          if (typeof p.cards[k] !== 'number') p.cards[k] = 1;
+        });
+      }
+      return p;
+    }
+
+    function countRemainingCards(p) {
+      ensurePlayerProps(p);
+      return (p.cards.turtle || 0) + (p.cards.reverse || 0) + (p.cards.remote || 0) + (p.cards.stay || 0);
+    }
+
+    function renderSpecialCardsUI() {
+      const p = ensurePlayerProps(state.players[state.currentPlayerIdx]);
+      if (!p) return;
+      const dirEl = document.getElementById('activeDirBadge');
+      if (dirEl) {
+        if (p.dir === -1) {
+          dirEl.textContent = '↺ 逆向';
+          dirEl.className = 'px-1.5 py-0.2 rounded bg-sky-100 text-sky-800 font-bold';
+        } else {
+          dirEl.textContent = '↻ 順向';
+          dirEl.className = 'px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-bold';
+        }
+      }
+      const map = [
+        ['btnCardTurtle', 'turtle'],
+        ['btnCardReverse', 'reverse'],
+        ['btnCardRemote', 'remote'],
+        ['btnCardStay', 'stay'],
+      ];
+      map.forEach(([id, key]) => {
+        const btn = document.getElementById(id);
+        if (btn) btn.disabled = state.isAnimating || p.cards[key] <= 0;
+      });
+    }
+
+    function useSpecialCard(type) {
+      if (state.isAnimating) return;
+      const p = ensurePlayerProps(state.players[state.currentPlayerIdx]);
+      if (!p) return;
+      if (p.cards[type] <= 0) {
+        showToast(`${p.name} 的這張卡牌已經使用過了！`, 'warn');
+        return;
+      }
+
+      if (type === 'turtle') {
+        p.cards.turtle = 0;
+        state.isAnimating = true;
+        renderSpecialCardsUI();
+        renderPlayers();
+        const diceEl = document.getElementById('diceVisual');
+        diceEl.textContent = '1';
+        showToast(`🐢 ${p.name} 使用「烏龜卡」，只前進 1 步！`, 'info');
+        addLog(p.name, '使用烏龜卡', state.stations[p.pos].name, 0, `固定${p.dir === 1 ? '順時針' : '逆時針'}前進 1 步`);
+        movePlayerStepByStep(1);
+        return;
+      }
+
+      if (type === 'reverse') {
+        p.cards.reverse = 0;
+        p.dir = p.dir === 1 ? -1 : 1;
+        renderSpecialCardsUI();
+        renderPlayers();
+        const dirText = p.dir === 1 ? '順時針 ↻' : '逆時針 ↺';
+        showToast(`🔄 ${p.name} 使用「迴轉卡」，前進方向改為${dirText}！`, 'info');
+        addLog(p.name, '使用迴轉卡', state.stations[p.pos].name, 0, `前進方向已迴轉為${dirText}`);
+        return;
+      }
+
+      if (type === 'remote') {
+        const modal = document.getElementById('remoteDiceModal');
+        document.getElementById('remoteDicePlayer').textContent = p.name;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        return;
+      }
+
+      if (type === 'stay') {
+        const st = state.stations[p.pos];
+        if (p.pos === 0) {
+          showToast('目前位於起點（免答題），請先移動至一般車站再使用暫停卡！', 'warn');
+          return;
+        }
+        p.cards.stay = 0;
+        renderSpecialCardsUI();
+        renderPlayers();
+        showToast(`⏸️ ${p.name} 使用「暫停卡」，停留在「${st.name}」再挑戰一次！`, 'info');
+        if (st.type === '機會' || st.type === '命運') {
+          addLog(p.name, '使用暫停卡', st.name, 0, `停留於${st.name}再次抽卡`);
+          openCardModal(st.type, p, true);
+        } else {
+          addLog(p.name, '使用暫停卡', st.name, 0, `停留於${st.name}再解一次 6 題題目`);
+          openTriviaModal(p, st);
+        }
+        return;
+      }
+    }
+
     function renderBoard() {
       const container = document.getElementById('boardContainer');
       const isClassic12 = state.stations.length === 12;
@@ -984,7 +1153,7 @@ function doPost(e) {
                   ${cashKingSet.has(idx) ? '<span class="text-[9px] px-1 py-0.2 rounded bg-emerald-200 text-emerald-900 font-bold">資產王</span>' : ''}
                   ${isCurrent ? '<span class="text-[9px] px-1 py-0.2 rounded bg-slate-800 text-white">操作中</span>' : ''}
                 </div>
-                <div class="text-[11px] text-slate-500 truncate">📍 ${stationName}・土地 ${ownedCount} 筆</div>
+                <div class="text-[11px] text-slate-500 truncate">📍 ${stationName}・土地 ${ownedCount} 筆・${ensurePlayerProps(p).dir === -1 ? '↺' : '↻'} 剩${countRemainingCards(p)}卡</div>
               </div>
             </div>
             <div class="text-right shrink-0">
@@ -1002,6 +1171,7 @@ function doPost(e) {
           renderPlayers();
         });
       });
+      renderSpecialCardsUI();
     }
 
     function renderInspector() {
@@ -1084,6 +1254,7 @@ function doPost(e) {
       const diceEl = document.getElementById('diceVisual');
       diceEl.classList.add('dice-rolling');
       document.getElementById('btnRollDice').disabled = true;
+      renderSpecialCardsUI();
 
       const steps = Math.floor(Math.random() * 6) + 1;
       setTimeout(() => {
@@ -1096,8 +1267,10 @@ function doPost(e) {
     function movePlayerStepByStep(stepsRemaining) {
       const p = state.players[state.currentPlayerIdx];
       let left = stepsRemaining;
+      ensurePlayerProps(p);
       const timer = setInterval(() => {
-        p.pos = (p.pos + 1) % state.stations.length;
+        const len = state.stations.length;
+        p.pos = (p.pos + p.dir + len) % len;
         if (p.pos === 0) {
           const startSt = state.stations[0];
           const startReward = Number(startSt.baseToll || 2000);
@@ -1127,12 +1300,14 @@ function doPost(e) {
       }
 
       // Chance / Fate special board spaces
-      if (station.type === '機會') {
-        openCardModal('機會', player, true);
-        return;
-      }
-      if (station.type === '命運') {
-        openCardModal('命運', player, true);
+      if (station.type === '機會' || station.type === '命運') {
+        if (state.cardTriggerMode === 'manual') {
+          showToast(`目前為「僅手動抽卡」模式，${station.name} 不自動觸發（請手動點選抽卡按鈕）。`, 'info');
+          addLog(player.name, '抵達事件格', station.name, 0, '目前為僅手動抽卡模式，未自動抽卡');
+          finishTurn();
+          return;
+        }
+        openCardModal(station.type, player, true);
         return;
       }
 
@@ -1156,6 +1331,15 @@ function doPost(e) {
 
 
 
+      // Dice random Chance / Fate trigger (30% chance, 50/50 Chance vs Fate)
+      if (state.cardTriggerMode === 'dice_random' && Math.random() < 0.30) {
+        const pickedDeck = Math.random() < 0.5 ? '機會' : '命運';
+        showToast(`✨ 擲骰觸發隨機${pickedDeck}事件！`, 'info');
+        addLog(player.name, '隨機觸發', station.name, 0, `擲骰隨機觸發「${pickedDeck}」卡片`);
+        openCardModal(pickedDeck, player, true);
+        return;
+      }
+
       openTriviaModal(player, station);
     }
 
@@ -1172,6 +1356,29 @@ function doPost(e) {
       const fEl = document.getElementById('fateCountLabel');
       if (cEl) cEl.textContent = state.chanceDeck.length;
       if (fEl) fEl.textContent = state.fateDeck.length;
+    }
+
+    function applyCardTriggerMode(mode, silent) {
+      if (!['both', 'board', 'manual', 'dice_random'].includes(mode)) mode = 'both';
+      state.cardTriggerMode = mode;
+      const btnRow = document.getElementById('manualCardBtns');
+      if (btnRow) {
+        if (mode === 'board' || mode === 'dice_random') btnRow.classList.add('hidden');
+        else btnRow.classList.remove('hidden');
+      }
+      const sBoard = document.getElementById('cardModeSelectBoard');
+      const sModal = document.getElementById('cardModeSelectModal');
+      if (sBoard) sBoard.value = mode;
+      if (sModal) sModal.value = mode;
+      if (!silent) {
+        const label = {
+          both: '兩者並行（手動＋踩格自動）',
+          board: '僅踩格自動觸發（已隱藏手動按鈕）',
+          manual: '僅手動抽卡（踩格不自動彈窗）',
+          dice_random: '擲骰隨機出現（落地 30% 機率抽出機會／命運）'
+        }[mode];
+        showToast(`機會／命運模式已切換為：${label}`, 'info');
+      }
     }
 
     function openCardModal(deckType, player, fromBoardLand) {
@@ -1466,6 +1673,7 @@ function doPost(e) {
     }
 
     function finishTurn() {
+      renderSpecialCardsUI();
       state.turn += 1;
       state.isAnimating = false;
       syncAllToSheet();
@@ -1481,6 +1689,8 @@ function doPost(e) {
       let draftStartId = draftStations[0] ? draftStations[0].id : 'S01';
 
       document.getElementById('catalogTotalLabel').textContent = ALL_STATIONS_CATALOG.length;
+      const sModalOpen = document.getElementById('cardModeSelectModal');
+      if (sModalOpen) sModalOpen.value = state.cardTriggerMode;
       const citySel = document.getElementById('stationCityFilter');
       const lineSel = document.getElementById('stationLineFilter');
       const searchInp = document.getElementById('stationSearchInput');
@@ -1698,7 +1908,7 @@ function doPost(e) {
 
       document.getElementById('btnAddPlayer').onclick = () => {
         const n = state.players.length + 1;
-        state.players.push({ id: `P${n}`, name: `第${n}小隊`, color: getTeamColor(n - 1), pos: 0, cash: 15000 });
+        state.players.push({ id: `P${n}`, name: `第${n}小隊`, color: getTeamColor(n - 1), pos: 0, cash: 15000, dir: 1, cards: { turtle: 1, reverse: 1, remote: 1, stay: 1 } });
         renderRows();
         rows.scrollTop = rows.scrollHeight;
       };
@@ -1712,7 +1922,7 @@ function doPost(e) {
         let added = 0;
         while (state.players.length < target) {
           const n = state.players.length + 1;
-          state.players.push({ id: `P${n}`, name: `第${n}小隊`, color: getTeamColor(n - 1), pos: 0, cash: 15000 });
+          state.players.push({ id: `P${n}`, name: `第${n}小隊`, color: getTeamColor(n - 1), pos: 0, cash: 15000, dir: 1, cards: { turtle: 1, reverse: 1, remote: 1, stay: 1 } });
           added += 1;
         }
         renderRows();
@@ -1732,7 +1942,7 @@ function doPost(e) {
         }
         names.forEach((name) => {
           const n = state.players.length + 1;
-          state.players.push({ id: `P${n}`, name, color: getTeamColor(n - 1), pos: 0, cash: 15000 });
+          state.players.push({ id: `P${n}`, name, color: getTeamColor(n - 1), pos: 0, cash: 15000, dir: 1, cards: { turtle: 1, reverse: 1, remote: 1, stay: 1 } });
         });
         document.getElementById('batchNamesInput').value = '';
         renderRows();
@@ -1745,7 +1955,7 @@ function doPost(e) {
           showToast('取代名單至少需要輸入 2 個小隊名稱', 'warn');
           return;
         }
-        state.players = names.map((name, i) => ({ id: `P${i + 1}`, name, color: getTeamColor(i), pos: 0, cash: 15000 }));
+        state.players = names.map((name, i) => ({ id: `P${i + 1}`, name, color: getTeamColor(i), pos: 0, cash: 15000, dir: 1, cards: { turtle: 1, reverse: 1, remote: 1, stay: 1 } }));
         state.currentPlayerIdx = 0;
         document.getElementById('batchNamesInput').value = '';
         renderRows();
@@ -1848,6 +2058,35 @@ function doPost(e) {
       document.getElementById('btnRollDice').addEventListener('click', handleRollDice);
     document.getElementById('btnDrawChance').addEventListener('click', () => openCardModal('機會', state.players[state.currentPlayerIdx], false));
     document.getElementById('btnDrawFate').addEventListener('click', () => openCardModal('命運', state.players[state.currentPlayerIdx], false));
+    document.getElementById('cardModeSelectBoard').addEventListener('change', (e) => applyCardTriggerMode(e.target.value, false));
+    document.getElementById('cardModeSelectModal').addEventListener('change', (e) => applyCardTriggerMode(e.target.value, false));
+    document.getElementById('btnCardTurtle').addEventListener('click', () => useSpecialCard('turtle'));
+    document.getElementById('btnCardReverse').addEventListener('click', () => useSpecialCard('reverse'));
+    document.getElementById('btnCardRemote').addEventListener('click', () => useSpecialCard('remote'));
+    document.getElementById('btnCardStay').addEventListener('click', () => useSpecialCard('stay'));
+    document.getElementById('btnCloseRemoteDice').addEventListener('click', () => {
+      const m = document.getElementById('remoteDiceModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+    document.querySelectorAll('.remote-step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const steps = Number(btn.getAttribute('data-remote-step'));
+        const m = document.getElementById('remoteDiceModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        const p = ensurePlayerProps(state.players[state.currentPlayerIdx]);
+        if (!p || p.cards.remote <= 0 || state.isAnimating) return;
+        p.cards.remote = 0;
+        state.isAnimating = true;
+        renderSpecialCardsUI();
+        renderPlayers();
+        document.getElementById('diceVisual').textContent = steps;
+        showToast(`🎛️ ${p.name} 使用「遙控骰子」，指定前進 ${steps} 步！`, 'info');
+        addLog(p.name, '使用遙控骰子', state.stations[p.pos].name, 0, `指定${p.dir === 1 ? '順時針' : '逆時針'}前進 ${steps} 步`);
+        movePlayerStepByStep(steps);
+      });
+    });
       document.getElementById('btnToggleToll').addEventListener('click', () => {
         state.enableToll = !state.enableToll;
         updateTollUI();
@@ -1952,7 +2191,7 @@ function doPost(e) {
       });
 
       updateSyncBadge();
-      refillDeck('機會'); refillDeck('命運'); updateDeckCounts();
+      refillDeck('機會'); refillDeck('命運'); updateDeckCounts(); applyCardTriggerMode(state.cardTriggerMode, true);
     addLog('系統', '開局初始化', '起點｜童軍總部', 0, '雙北 12 站點載入完成，初始資金 NT$15,000');
       renderBoard();
       renderPlayers();
