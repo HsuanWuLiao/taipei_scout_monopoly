@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>管理後台｜北北桃捷運鐵道・童軍大富翁</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+    body { font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+      .qr-card { break-inside: avoid; page-break-inside: avoid; border: 1.5px solid #0f172a !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+
+  <div id="loginGate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-800 text-amber-300 flex items-center justify-center text-2xl">🛡️</div>
+      <div>
+        <h1 class="text-lg font-black text-slate-900">童軍大富翁・管理後台</h1>
+        <p class="text-xs text-slate-500 mt-1">請輸入關主管理密碼（預設：<code class="bg-slate-100 px-1.5 py-0.5 rounded font-bold text-slate-800">scout2026</code>）</p>
+      </div>
+      <input id="pinInput" type="password" placeholder="輸入管理密碼" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-center font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+      <button id="btnLogin" type="button" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm transition">
+        進入管理後台
+      </button>
+      <a href="index.html" class="block text-xs text-slate-500 hover:text-emerald-700 font-semibold">← 返回遊戲主畫面</a>
+    </div>
+  </div>
+
+  <header class="no-print bg-emerald-950 text-white shadow sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black">PM</span>
+        <div>
+          <h1 class="font-bold text-sm sm:text-base leading-tight">北北桃童軍大富翁・管理後台</h1>
+          <p class="text-[11px] text-emerald-200">即時監控・專屬小隊 QRCode・活動參數設定</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="connStatus" class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-900 text-emerald-200 font-semibold">本機預覽模式</span>
+        <button id="btnSyncAdmin" type="button" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold flex items-center gap-1 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 同步試算表
+        </button>
+        <a href="index.html" class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-xs font-semibold transition">遊戲主頁</a>
+      </div>
+    </div>
+    <div class="max-w-7xl mx-auto px-4 flex gap-1 border-t border-emerald-900">
+      <button type="button" data-tab="monitor" class="tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-amber-400 text-amber-300">📊 即時監控</button>
+      <button type="button" data-tab="qrcode" class="tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-emerald-200 hover:text-white">📱 小隊專屬 QRCode</button>
+      <button type="button" data-tab="settings" class="tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-emerald-200 hover:text-white">⚙️ 遊戲設定與隊伍</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+    <div id="adminToast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-xl"></div>
+
+    <section id="tab-monitor" class="space-y-4">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-[11px] font-bold text-slate-500">總參賽小隊</p>
+          <p id="kpiTeams" class="text-2xl font-black text-slate-900 mt-1">4</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-amber-200 shadow-sm">
+          <p class="text-[11px] font-bold text-amber-700">🏆 大富翁（總資產最高）</p>
+          <p id="kpiMonopoly" class="text-lg font-black text-slate-900 mt-1 truncate">-</p>
+          <p id="kpiMonopolyVal" class="text-xs text-amber-800 font-semibold"></p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-violet-200 shadow-sm">
+          <p class="text-[11px] font-bold text-violet-700">👑 地產王（土地最多）</p>
+          <p id="kpiLand" class="text-lg font-black text-slate-900 mt-1 truncate">-</p>
+          <p id="kpiLandVal" class="text-xs text-violet-800 font-semibold"></p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-emerald-200 shadow-sm">
+          <p class="text-[11px] font-bold text-emerald-700">💰 資產王（現金最高）</p>
+          <p id="kpiCash" class="text-lg font-black text-slate-900 mt-1 truncate">-</p>
+          <p id="kpiCashVal" class="text-xs text-emerald-800 font-semibold"></p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-sm text-slate-900">小隊即時狀態監控</h2>
+            <div class="flex items-center gap-2 text-xs">
+              <label class="inline-flex items-center gap-1 cursor-pointer font-semibold text-slate-600">
+                <input id="chkAutoPoll" type="checkbox" class="accent-emerald-700" /> 每 15 秒自動更新
+              </label>
+              <input id="monitorSearch" type="search" placeholder="搜尋隊名…" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs" />
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5">排名</th>
+                  <th class="px-3 py-2.5">小隊</th>
+                  <th class="px-3 py-2.5">位置索引</th>
+                  <th class="px-3 py-2.5 text-right">現金</th>
+                  <th class="px-3 py-2.5 text-right">地產數</th>
+                  <th class="px-3 py-2.5 text-right">總資產</th>
+                  <th class="px-3 py-2.5 text-center">專屬頁面</th>
+                </tr>
+              </thead>
+              <tbody id="monitorTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="px-4 py-3 border-b border-slate-100">
+            <h2 class="font-bold text-sm text-slate-900">最新活動紀錄串流</h2>
+          </div>
+          <div id="adminLogsBox" class="p-3 space-y-2 max-h-[420px] overflow-y-auto text-xs">
+            <p class="text-slate-400 text-center py-6">連線 Google Sheet 後會自動顯示各隊即時交易與定位紀錄</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-qrcode" class="hidden space-y-4">
+      <div class="no-print bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">遊戲主頁網址（Base URL）</label>
+            <input id="qrBaseUrl" type="url" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Apps Script 同步網址（自動寫入 QRCode 免手動貼上）</label>
+            <input id="qrGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec（選填）" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs" />
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnGenAllQr" type="button" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs">產生全部小隊 QRCode</button>
+          <button id="btnPrintQr" type="button" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs">🖨️ 列印報到卡（A4）</button>
+        </div>
+      </div>
+      <div id="qrGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+    </section>
+
+    <section id="tab-settings" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4 text-xs">
+          <h2 class="font-bold text-sm text-slate-900 border-b border-slate-100 pb-2">Google Sheet 同步與連線設定</h2>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Google Apps Script Web App URL</label>
+            <div class="flex gap-2">
+              <input id="setGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs" />
+              <button id="btnSaveAdminGas" type="button" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold shrink-0">儲存並連線</button>
+            </div>
+          </div>
+          <div class="space-y-2 pt-2 border-t border-slate-100">
+            <h3 class="font-bold text-slate-800">活動規則預設（記錄於本機／提供關主參考）</h3>
+            <label class="flex items-center justify-between py-1">
+              <span>過路費收取</span>
+              <input id="setToll" type="checkbox" checked class="w-4 h-4 accent-emerald-700" />
+            </label>
+            <label class="flex items-center justify-between py-1">
+              <span>1 公里 GPS 定位作答驗證</span>
+              <input id="setGps" type="checkbox" checked class="w-4 h-4 accent-emerald-700" />
+            </label>
+            <div class="flex items-center justify-between py-1">
+              <span>機會／命運觸發模式</span>
+              <select id="setCardMode" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-semibold">
+                <option value="both">兩者並行</option>
+                <option value="board">僅踩格自動觸發</option>
+                <option value="manual">僅手動抽卡</option>
+                <option value="dice_random">擲骰隨機出現（30%）</option>
+              </select>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-100">
+            <label class="block font-bold text-slate-700 mb-1">變更管理後台密碼</label>
+            <div class="flex gap-2">
+              <input id="setNewPin" type="text" placeholder="新密碼" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300" />
+              <button id="btnUpdatePin" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-bold">更新密碼</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3 text-xs">
+          <h2 class="font-bold text-sm text-slate-900 border-b border-slate-100 pb-2">批次管理小隊名單（支援 50–300 隊）</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="font-semibold text-slate-700">快速補齊至</label>
+            <input id="adminBatchCount" type="number" min="2" max="300" value="50" class="w-20 px-2 py-1 rounded-lg border border-slate-300 text-center font-bold" />
+            <span class="font-semibold text-slate-700">隊</span>
+            <button id="btnAdminBatchGen" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold">補齊隊伍</button>
+            <button id="btnAdminPushPlayers" type="button" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold ml-auto">上傳至 Google Sheet</button>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">貼上小隊名稱（每行一個或逗號分隔）</label>
+            <textarea id="adminPasteNames" rows="5" placeholder="例如：&#10;藍鯨小隊&#10;紅鷹小隊&#10;綠狐小隊" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"></textarea>
+            <div class="flex gap-2 mt-2">
+              <button id="btnAdminAppend" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold">附加匯入</button>
+              <button id="btnAdminReplace" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">取代現有名單</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const PALETTE = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#be185d', '#4f46e5'];
+    function getTeamColor(idx) {
+      if (idx < PALETTE.length) return PALETTE[idx];
+      const hue = (idx * 137.508) % 360;
+      return `hsl(${Math.round(hue)}, 68%, 45%)`;
+    }
+    const fmt = (n) => `NT$${Number(n || 0).toLocaleString('zh-TW')}`;
+
+    const adminState = {
+      gasUrl: localStorage.getItem('scout_monopoly_gas_url') || '',
+      pin: localStorage.getItem('scout_monopoly_admin_pin') || 'scout2026',
+      players: [
+        { id: 'P1', name: '藍鯨小隊', color: PALETTE[0], pos: 0, cash: 15000, propsCount: 0, totalAsset: 15000 },
+        { id: 'P2', name: '紅鷹小隊', color: PALETTE[1], pos: 0, cash: 15000, propsCount: 0, totalAsset: 15000 },
+        { id: 'P3', name: '綠狐小隊', color: PALETTE[2], pos: 0, cash: 15000, propsCount: 0, totalAsset: 15000 },
+        { id: 'P4', name: '紫熊小隊', color: PALETTE[3], pos: 0, cash: 15000, propsCount: 0, totalAsset: 15000 },
+      ],
+      logs: [],
+      pollTimer: null,
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('adminToast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function buildTeamUrl(p) {
+      const base = (document.getElementById('qrBaseUrl').value || '').trim() || new URL('index.html', window.location.href).href;
+      const gas = (document.getElementById('qrGasUrl').value || '').trim();
+      const url = new URL(base);
+      url.searchParams.set('team', p.id);
+      url.searchParams.set('name', p.name);
+      url.searchParams.set('color', p.color);
+      if (gas) url.searchParams.set('gas', gas);
+      return url.toString();
+    }
+
+    function renderMonitor() {
+      const list = adminState.players.map((p) => ({
+        ...p,
+        cash: Number(p.cash || 0),
+        propsCount: Number(p.propsCount || 0),
+        totalAsset: Number(p.totalAsset ?? p.cash ?? 0),
+      }));
+      document.getElementById('kpiTeams').textContent = list.length;
+
+      const byAsset = [...list].sort((a, b) => b.totalAsset - a.totalAsset);
+      const byLand = [...list].sort((a, b) => b.propsCount - a.propsCount);
+      const byCash = [...list].sort((a, b) => b.cash - a.cash);
+      if (byAsset[0]) {
+        document.getElementById('kpiMonopoly').textContent = byAsset[0].name;
+        document.getElementById('kpiMonopolyVal').textContent = fmt(byAsset[0].totalAsset);
+      }
+      if (byLand[0]) {
+        document.getElementById('kpiLand').textContent = byLand[0].name;
+        document.getElementById('kpiLandVal').textContent = `${byLand[0].propsCount} 筆土地`;
+      }
+      if (byCash[0]) {
+        document.getElementById('kpiCash').textContent = byCash[0].name;
+        document.getElementById('kpiCashVal').textContent = fmt(byCash[0].cash);
+      }
+
+      const kw = (document.getElementById('monitorSearch').value || '').trim().toLowerCase();
+      const rows = byAsset.filter((p) => !kw || p.name.toLowerCase().includes(kw) || p.id.toLowerCase().includes(kw));
+      document.getElementById('monitorTableBody').innerHTML = rows.map((p, idx) => {
+        const link = buildTeamUrl(p);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 font-black text-slate-500">#${idx + 1}</td>
+            <td class="px-3 py-2.5">
+              <div class="flex items-center gap-2">
+                <span class="w-5 h-5 rounded-full text-white text-[10px] font-black inline-flex items-center justify-center shrink-0" style="background:${p.color}">${p.name.slice(0, 1)}</span>
+                <div>
+                  <div class="font-bold text-slate-900">${p.name}</div>
+                  <div class="text-[10px] text-slate-400 font-mono">${p.id}</div>
+                </div>
+              </div>
+            </td>
+            <td class="px-3 py-2.5 text-slate-600">第 ${Number(p.pos || 0) + 1} 格</td>
+            <td class="px-3 py-2.5 text-right font-bold text-emerald-700">${fmt(p.cash)}</td>
+            <td class="px-3 py-2.5 text-right font-semibold text-violet-700">${p.propsCount}</td>
+            <td class="px-3 py-2.5 text-right font-black text-slate-900">${fmt(p.totalAsset)}</td>
+            <td class="px-3 py-2.5 text-center">
+              <a href="${link}" target="_blank" class="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-[11px]">開啟專屬頁</a>
+            </td>
+          </tr>`;
+      }).join('');
+
+      if (adminState.logs.length > 0) {
+        document.getElementById('adminLogsBox').innerHTML = adminState.logs.slice().reverse().map((l) => `
+          <div class="p-2 rounded-lg bg-slate-50 border border-slate-200">
+            <div class="flex justify-between font-bold text-slate-800">
+              <span>${l.Player_Name || l.player || '-'}・${l.Action || l.action || '-'}</span>
+              <span class="text-[10px] text-slate-400">${l.Timestamp || l.time || ''}</span>
+            </div>
+            <div class="text-[11px] text-slate-600 mt-0.5">${l.Details || l.detail || ''}</div>
+          </div>`).join('');
+      }
+    }
+
+    function renderQrCodes() {
+      const grid = document.getElementById('qrGrid');
+      grid.innerHTML = '';
+      adminState.players.forEach((p) => {
+        const url = buildTeamUrl(p);
+        const card = document.createElement('div');
+        card.className = 'qr-card bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col items-center text-center gap-2';
+        card.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full text-white text-xs font-black inline-flex items-center justify-center" style="background:${p.color}">${p.name.slice(0, 1)}</span>
+            <div class="text-left">
+              <div class="font-black text-sm text-slate-900 leading-tight">${p.name}</div>
+              <div class="text-[10px] text-slate-400 font-mono">ID: ${p.id}</div>
+            </div>
+          </div>
+          <div class="qr-target p-2 bg-white rounded-xl border border-slate-200"></div>
+          <p class="text-[10px] text-slate-500 font-semibold">掃描 QRCode 進入小隊專屬網頁</p>
+          <div class="no-print flex gap-1.5 w-full mt-1">
+            <button type="button" class="btn-copy-link flex-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px]">複製網址</button>
+            <a href="${url}" target="_blank" class="flex-1 px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-[11px]">開啟頁面</a>
+          </div>`;
+        grid.appendChild(card);
+
+        const target = card.querySelector('.qr-target');
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(target, { text: url, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M });
+        } else {
+          target.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(url)}" alt="QR" class="w-[150px] h-[150px]" />`;
+        }
+        card.querySelector('.btn-copy-link').onclick = () => {
+          navigator.clipboard.writeText(url).then(() => toast(`已複製「${p.name}」專屬網址！`));
+        };
+      });
+    }
+
+    async function syncFromSheet() {
+      if (!adminState.gasUrl) {
+        toast('尚未設定 Google Apps Script 網址，目前為本機預覽模式');
+        return;
+      }
+      try {
+        const res = await fetch(adminState.gasUrl);
+        const data = await res.json();
+        if (Array.isArray(data.players) && data.players.length > 0) {
+          adminState.players = data.players.map((p, idx) => ({
+            id: p.Player_ID || p.id || `P${idx + 1}`,
+            name: p.Player_Name || p.name || `第${idx + 1}小隊`,
+            color: p.Color || p.color || getTeamColor(idx),
+            pos: Number(p.Position_Index ?? p.pos ?? 0),
+            cash: Number(p.Cash_NTD ?? p.cash ?? 15000),
+            propsCount: Number(p.Properties_Count ?? p.propsCount ?? 0),
+            totalAsset: Number(p.Total_Asset ?? p.totalAsset ?? p.Cash_NTD ?? 15000),
+          }));
+        }
+        if (Array.isArray(data.transactions)) {
+          adminState.logs = data.transactions;
+        }
+        document.getElementById('connStatus').textContent = '已連線 Google Sheet';
+        document.getElementById('connStatus').className = 'text-[11px] px-2.5 py-1 rounded-full bg-emerald-600 text-white font-semibold';
+        renderMonitor();
+        renderQrCodes();
+        toast('已從 Google Sheet 同步最新監控資料！');
+      } catch (e) {
+        toast('同步失敗，請確認 Apps Script 網址與存取權限');
+      }
+    }
+
+    async function pushPlayersToSheet() {
+      if (!adminState.gasUrl) {
+        toast('請先設定 Google Apps Script 網址');
+        return;
+      }
+      try {
+        await fetch(adminState.gasUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'syncPlayers', players: adminState.players }),
+        });
+        toast(`已送出 ${adminState.players.length} 支小隊名單至 Google Sheet！`);
+      } catch (e) {
+        toast('上傳失敗，請稍後再試');
+      }
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.className = 'tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-transparent text-emerald-200 hover:text-white';
+        });
+        btn.className = 'tab-btn px-4 py-2.5 text-xs font-bold border-b-2 border-amber-400 text-amber-300';
+        ['monitor', 'qrcode', 'settings'].forEach((t) => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== target);
+        });
+        if (target === 'qrcode') renderQrCodes();
+      });
+    });
+
+    document.getElementById('btnLogin').onclick = () => {
+      const val = document.getElementById('pinInput').value.trim();
+      if (val === adminState.pin) {
+        document.getElementById('loginGate').classList.add('hidden');
+        toast('歡迎進入管理後台！');
+      } else {
+        toast('密碼錯誤（預設為 scout2026）');
+      }
+    };
+    document.getElementById('pinInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('btnLogin').click();
+    });
+
+    document.getElementById('btnSyncAdmin').onclick = syncFromSheet;
+    document.getElementById('monitorSearch').oninput = renderMonitor;
+    document.getElementById('chkAutoPoll').onchange = (e) => {
+      clearInterval(adminState.pollTimer);
+      if (e.target.checked) adminState.pollTimer = setInterval(syncFromSheet, 15000);
+    };
+    document.getElementById('btnGenAllQr').onclick = () => { renderQrCodes(); toast(`已產生 ${adminState.players.length} 張小隊專屬 QRCode！`); };
+    document.getElementById('btnPrintQr').onclick = () => window.print();
+    document.getElementById('btnSaveAdminGas').onclick = () => {
+      adminState.gasUrl = document.getElementById('setGasUrl').value.trim();
+      localStorage.setItem('scout_monopoly_gas_url', adminState.gasUrl);
+      document.getElementById('qrGasUrl').value = adminState.gasUrl;
+      syncFromSheet();
+    };
+    document.getElementById('btnUpdatePin').onclick = () => {
+      const np = document.getElementById('setNewPin').value.trim();
+      if (np.length < 4) { toast('密碼至少需要 4 碼'); return; }
+      adminState.pin = np;
+      localStorage.setItem('scout_monopoly_admin_pin', np);
+      document.getElementById('setNewPin').value = '';
+      toast('管理密碼已更新！');
+    };
+    document.getElementById('btnAdminBatchGen').onclick = () => {
+      const target = Math.max(2, Math.min(300, Number(document.getElementById('adminBatchCount').value) || 50));
+      while (adminState.players.length < target) {
+        const n = adminState.players.length + 1;
+        adminState.players.push({ id: `P${n}`, name: `第${n}小隊`, color: getTeamColor(n - 1), pos: 0, cash: 15000, propsCount: 0, totalAsset: 15000 });
+      }
+      renderMonitor(); renderQrCodes();
+      toast(`已補齊至 ${adminState.players.length} 支小隊！`);
+    };
+    const parseNames = () => (document.getElementById('adminPasteNames').value || '').split(/[\n,，、]+/).map((s) => s.trim()).filter(Boolean);
+    document.getElementById('btnAdminAppend').onclick = () => {
+      const names = parseNames();
+      names.forEach((name) => {
+        const n = adminState.players.length + 1;
+        adminState.players.push({ id: `P${n}`, name, color: getTeamColor(n - 1), pos: 0, cash: 15000, propsCount: 0, totalAsset: 15000 });
+      });
+      document.getElementById('adminPasteNames').value = '';
+      renderMonitor(); renderQrCodes();
+      toast(`已附加 ${names.length} 支小隊！`);
+    };
+    document.getElementById('btnAdminReplace').onclick = () => {
+      const names = parseNames();
+      if (names.length < 2) { toast('至少需要 2 個隊名'); return; }
+      adminState.players = names.map((name, i) => ({ id: `P${i + 1}`, name, color: getTeamColor(i), pos: 0, cash: 15000, propsCount: 0, totalAsset: 15000 }));
+      document.getElementById('adminPasteNames').value = '';
+      renderMonitor(); renderQrCodes();
+      toast(`已取代為 ${names.length} 支小隊！`);
+    };
+    document.getElementById('btnAdminPushPlayers').onclick = pushPlayersToSheet;
+
+    document.getElementById('qrBaseUrl').value = window.location.protocol.startsWith('http')
+      ? new URL('index.html', window.location.href).href
+      : 'https://hsuanwuliao.github.io/taipei-scout-monopoly/index.html';
+    document.getElementById('qrGasUrl').value = adminState.gasUrl;
+    document.getElementById('setGasUrl').value = adminState.gasUrl;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+    renderMonitor();
+    if (adminState.gasUrl) syncFromSheet();
+  </script>
+</body>
+</html>
