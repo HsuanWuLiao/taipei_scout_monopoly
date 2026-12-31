@@ -1047,6 +1047,7 @@ function doPost(e) {
       }
         renderPlayers();
         const diceEl = document.getElementById('diceVisual');
+        diceEl.className = 'w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-900 text-white flex items-center justify-center text-3xl font-black shadow-lg border-2 border-amber-300 select-none';
         diceEl.textContent = '1';
         showToast(`🐢 ${p.name} 使用「烏龜卡」，只前進 1 步！`, 'info');
         addLog(p.name, '使用烏龜卡', state.stations[p.pos].name, 0, `固定${p.dir === 1 ? '順時針' : '逆時針'}前進 1 步`);
@@ -1397,6 +1398,21 @@ function doPost(e) {
       const steps = Math.floor(Math.random() * 6) + 1;
       setTimeout(() => {
         diceEl.classList.remove('dice-rolling');
+        if (state.cardTriggerMode === 'dice_random' && Math.random() < 0.30) {
+          const pickedDeck = Math.random() < 0.5 ? '機會' : '命運';
+          const isChance = pickedDeck === '機會';
+          diceEl.textContent = isChance ? '機' : '命';
+          diceEl.className = isChance
+            ? 'w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 flex items-center justify-center text-3xl font-black shadow-lg border-2 border-amber-700 select-none'
+            : 'w-16 h-16 rounded-2xl bg-gradient-to-br from-fuchsia-600 to-purple-800 text-white flex items-center justify-center text-3xl font-black shadow-lg border-2 border-fuchsia-300 select-none';
+          const p = state.players[state.currentPlayerIdx];
+          const curSt = state.stations[p.pos];
+          showToast(`✨ 擲出「${isChance ? '機' : '命'}」！停留在「${curSt.name}」抽${pickedDeck}卡！`, 'info');
+          addLog(p.name, '擲骰觸發', curSt.name, 0, `擲出「${isChance ? '機' : '命'}」，停留在原站不前進並抽取${pickedDeck}卡`);
+          openCardModal(pickedDeck, p, true);
+          return;
+        }
+        diceEl.className = 'w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-900 text-white flex items-center justify-center text-3xl font-black shadow-lg border-2 border-amber-300 select-none';
         diceEl.textContent = steps;
         movePlayerStepByStep(steps);
       }, 480);
@@ -1468,15 +1484,6 @@ function doPost(e) {
       }
 
 
-
-      // Dice random Chance / Fate trigger (30% chance, 50/50 Chance vs Fate)
-      if (state.cardTriggerMode === 'dice_random' && Math.random() < 0.30) {
-        const pickedDeck = Math.random() < 0.5 ? '機會' : '命運';
-        showToast(`✨ 擲骰觸發隨機${pickedDeck}事件！`, 'info');
-        addLog(player.name, '隨機觸發', station.name, 0, `擲骰隨機觸發「${pickedDeck}」卡片`);
-        openCardModal(pickedDeck, player, true);
-        return;
-      }
 
       openGpsCheckModal(player, station);
     }
