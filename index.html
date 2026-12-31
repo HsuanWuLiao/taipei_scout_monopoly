@@ -108,6 +108,19 @@
     .mobile-safe-bottom {
       padding-bottom: calc(0.6rem + env(safe-area-inset-bottom));
     }
+
+    body.mobile-team-mode #btnSheetModal,
+    body.mobile-team-mode #btnToggleToll,
+    body.mobile-team-mode #btnStationsModal,
+    body.mobile-team-mode #btnPlayersModal,
+    body.mobile-team-mode #linkAdminPanel,
+    body.mobile-team-mode #btnResetGame,
+    body.mobile-team-mode #btnExportJson,
+    body.mobile-team-mode #btnGpsOverride,
+    body.mobile-team-mode #boardSettingsRow,
+    body.mobile-team-mode #quickTeamSwitcherWrap {
+      display: none !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -178,7 +191,7 @@
             <span id="activePlayerBadge" class="inline-flex items-center gap-1.5 font-bold text-slate-800"></span>
           </div>
 
-          <div class="w-full pt-2">
+          <div id="quickTeamSwitcherWrap" class="w-full pt-2">
             <div class="text-[11px] text-slate-500 mb-1.5 font-semibold">選擇要操作的小隊（免依序等待，可隨時擲骰）：</div>
             <div id="quickTeamSwitcher" class="flex flex-wrap justify-center gap-1.5"></div>
           </div>
@@ -212,7 +225,7 @@
               抽命運（<span id="fateCountLabel">16</span>）
             </button>
           </div>
-          <div class="w-full flex flex-wrap items-center justify-center gap-1.5 mt-1.5 text-[11px]">
+          <div id="boardSettingsRow" class="w-full flex flex-wrap items-center justify-center gap-1.5 mt-1.5 text-[11px]">
             <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 font-bold cursor-pointer select-none" title="開啟後，小隊必須在該站 1 公里範圍內才可回答題目">
               <input id="chkGpsCheck" type="checkbox" checked class="w-3.5 h-3.5 accent-emerald-700" />
               <span>📍 1km 定位作答</span>
@@ -679,7 +692,7 @@ function doPost(e) {
           </button>
         </div>
         <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px]">
-          <button id="btnGpsLeave" type="button" class="text-slate-500 hover:text-slate-800 font-semibold">暫停離開（本回合不答題）</button>
+          <button id="btnGpsLeave" type="button" class="text-slate-500 hover:text-slate-800 font-semibold mx-auto">暫停離開（本回合不答題）</button>
           <button id="btnGpsOverride" type="button" class="text-amber-700 hover:underline font-semibold">關主／測試略過定位</button>
         </div>
       </div>
@@ -2421,6 +2434,16 @@ function doPost(e) {
       state.gasUrl = __paramGas.trim();
       localStorage.setItem('scout_monopoly_gas_url', state.gasUrl);
     }
+    const __paramToll = __params.get('toll');
+    if (__paramToll === '0') state.enableToll = false;
+    else if (__paramToll === '1') state.enableToll = true;
+    const __paramGps = __params.get('gps');
+    if (__paramGps === '0') state.enableGpsCheck = false;
+    else if (__paramGps === '1') state.enableGpsCheck = true;
+    const __paramCardMode = __params.get('cardMode');
+    if (__paramCardMode && ['both', 'board', 'manual', 'dice_random'].includes(__paramCardMode)) {
+      state.cardTriggerMode = __paramCardMode;
+    }
     state.lockedTeamId = __paramTeam || '';
     if (state.lockedTeamId) {
       let tIdx = state.players.findIndex((p) => p.id === state.lockedTeamId || p.name === state.lockedTeamId);
@@ -2449,7 +2472,7 @@ function doPost(e) {
         if (switcherWrap && switcherWrap.parentElement) {
           switcherWrap.parentElement.classList.add('hidden');
         }
-        ['btnPlayersModal', 'btnStationsModal', 'linkAdminPanel', 'btnResetGame'].forEach((bid) => {
+        ['btnSheetModal', 'btnToggleToll', 'btnPlayersModal', 'btnStationsModal', 'linkAdminPanel', 'btnResetGame', 'btnExportJson', 'btnGpsOverride', 'boardSettingsRow', 'quickTeamSwitcherWrap'].forEach((bid) => {
           const el = document.getElementById(bid);
           if (el) el.classList.add('hidden');
         });
