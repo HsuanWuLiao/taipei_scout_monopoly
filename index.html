@@ -944,6 +944,7 @@ function doPost(e) {
       state.logs.unshift({ time, playerName, action, stationName, amountChange, note });
       if (state.logs.length > 40) state.logs.pop();
       renderLogs();
+      if (typeof saveGameState === 'function') saveGameState();
       if (state.gasUrl) {
         postToSheet({ action: 'log', row: [new Date().toLocaleString('zh-TW'), playerName, action, stationName, amountChange, note] });
       }
@@ -1897,6 +1898,7 @@ function doPost(e) {
 
     function finishTurn() {
       renderSpecialCardsUI();
+      if (typeof saveGameState === 'function') saveGameState();
       state.turn += 1;
       state.isAnimating = false;
       syncAllToSheet();
@@ -2406,13 +2408,14 @@ function doPost(e) {
       });
 
       document.getElementById('btnResetGame').addEventListener('click', () => {
+        try { localStorage.removeItem(getScopedStateKey()); } catch (_) {}
         state.stations = state.stations.map((s) => ({ ...s, purchaseCount: 0, owners: [] }));
-        state.players = state.players.map((p) => ({ ...p, pos: 0, cash: 15000 }));
+        state.players = state.players.map((p) => ({ ...p, pos: 0, cash: 15000, dir: 1, cards: { turtle: 1, reverse: 1, remote: 1, stay: 1 } }));
         state.currentPlayerIdx = 0;
         state.turn = 0;
         state.isAnimating = false;
         state.logs = [];
-        addLog('系統', '開局重置', '起點｜童軍總部', 0, '雙北捷運鐵道大富翁新局開始');
+        addLog('系統', '開局重置', state.stations[0]?.name || '起點｜童軍總部', 0, '新局開始，所有小隊位置、現金、方向與 4 張特殊卡已重置');
         renderBoard();
         renderPlayers();
         renderInspector();
@@ -2445,7 +2448,85 @@ function doPost(e) {
         if (['both', 'board', 'manual', 'dice_random'].includes(raw.cardTriggerMode)) state.cardTriggerMode = raw.cardTriggerMode;
       } catch (_) {}
     }
+    const GAME_STATE_KEY = 'scout_monopoly_game_state_v1';
+    function getScopedStateKey() {
+      const p = new URLSearchParams(window.location.search);
+      const t = (p.get('team') || '').trim();
+      return t ? `${GAME_STATE_KEY}_team_${t}` : GAME_STATE_KEY;
+    }
+    function saveGameState() {
+      try {
+        const payload = {
+          stations: state.stations,
+          players: state.players,
+          startStationId: state.startStationId,
+          currentPlayerIdx: state.currentPlayerIdx,
+          turn: state.turn,
+          logs: (state.logs || []).slice(0, 100),
+          savedAt: new Date().toISOString(),
+        };
+        localStorage.setItem(getScopedStateKey(), JSON.stringify(payload));
+        // Also keep shared players list fresh for admin.html on the same browser
+        const summaryPlayers = state.players.map((pl) => {
+          const ownedCount = state.stations.reduce((acc, s) => acc + s.owners.filter((o) => o === pl.name).length, 0);
+          const ownedValue = state.stations.reduce((acc, s) => acc + s.owners.filter((o) => o === pl.name).length * s.price, 0);
+          return {
+            id: pl.id,
+            name: pl.name,
+            color: pl.color,
+            pos: pl.pos || 0,
+            cash: pl.cash || 0,
+            propsCount: ownedCount,
+            totalAsset: (pl.cash || 0) + ownedValue,
+            dir: pl.dir === -1 ? -1 : 1,
+            cards: pl.cards || { turtle: 1, reverse: 1, remote: 1, stay: 1 },
+          };
+        });
+        localStorage.setItem('scout_monopoly_players', JSON.stringify(summaryPlayers));
+      } catch (_) {}
+    }
+    function loadGameState() {
+      try {
+        const raw = localStorage.getItem(getScopedStateKey()) || localStorage.getItem(GAME_STATE_KEY);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.stations) && data.stations.length >= 4) {
+          state.stations = data.stations.map((s) => ({
+            ...s,
+            owners: Array.isArray(s.owners) ? s.owners : [],
+            purchaseCount: Number(s.purchaseCount || (Array.isArray(s.owners) ? s.owners.length : 0)),
+          }));
+        }
+        if (Array.isArray(data.players) && data.players.length >= 1) {
+          const maxIdx = Math.max(0, state.stations.length - 1);
+          state.players = data.players.map((p) => ({
+            ...p,
+            pos: Math.max(0, Math.min(maxIdx, Number(p.pos || 0))),
+            cash: Number(p.cash ?? 15000),
+            dir: p.dir === -1 ? -1 : 1,
+            cards: p.cards && typeof p.cards === 'object'
+              ? {
+                  turtle: typeof p.cards.turtle === 'number' ? p.cards.turtle : 1,
+                  reverse: typeof p.cards.reverse === 'number' ? p.cards.reverse : 1,
+                  remote: typeof p.cards.remote === 'number' ? p.cards.remote : 1,
+                  stay: typeof p.cards.stay === 'number' ? p.cards.stay : 1,
+                }
+              : { turtle: 1, reverse: 1, remote: 1, stay: 1 },
+          }));
+        }
+        if (data.startStationId) state.startStationId = data.startStationId;
+        if (typeof data.turn === 'number') state.turn = data.turn;
+        if (Array.isArray(data.logs)) state.logs = data.logs;
+        if (typeof data.currentPlayerIdx === 'number' && data.currentPlayerIdx >= 0 && data.currentPlayerIdx < state.players.length) {
+          state.currentPlayerIdx = data.currentPlayerIdx;
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
     loadGameSettings();
+    const __restoredState = loadGameState();
     // Handle ?team=<ID>&gas=<URL> exclusive team QR entry & auto-connect
     const __params = new URLSearchParams(window.location.search);
     const __paramGas = __params.get('gas');
@@ -2508,7 +2589,9 @@ function doPost(e) {
     const __chkGpsInit = document.getElementById('chkGpsCheck');
     if (__chkGpsInit) __chkGpsInit.checked = state.enableGpsCheck;
     if (typeof renderTollToggle === 'function') renderTollToggle();
-    addLog('系統', '開局初始化', '起點｜童軍總部', 0, '雙北 12 站點載入完成，初始資金 NT$15,000');
+    if (!__restoredState) { addLog('系統', '開局初始化', state.stations[0]?.name || '起點｜童軍總部', 0, '新局初始化完成，初始資金 NT$15,000'); } else { showToast('已自動還原上次進度（位置、金額、卡牌與地產皆已保留）', 'info'); }
+    window.addEventListener('beforeunload', () => saveGameState());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) saveGameState(); });
       renderBoard();
       renderPlayers();
       renderInspector();
