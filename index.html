@@ -1507,6 +1507,7 @@ function doPost(e) {
       const sModal = document.getElementById('cardModeSelectModal');
       if (sBoard) sBoard.value = mode;
       if (sModal) sModal.value = mode;
+      if (!silent) saveGameSettings();
       if (!silent) {
         const label = {
           both: '兩者並行（手動＋踩格自動）',
@@ -2185,6 +2186,7 @@ function doPost(e) {
       };
 
       document.getElementById('btnSavePlayers').onclick = () => {
+        try { localStorage.setItem('scout_monopoly_players', JSON.stringify(state.players.map((p) => ({ id: p.id, name: p.name, color: p.color, pos: p.pos || 0, cash: p.cash || 15000, propsCount: 0, totalAsset: p.cash || 15000 })))); } catch (_) {}
         state.players.forEach((p, idx) => {
           const val = (p.name || '').trim();
           p.name = val || `第${idx + 1}小隊`;
@@ -2291,6 +2293,7 @@ function doPost(e) {
     document.getElementById('cardModeSelectModal').addEventListener('change', (e) => applyCardTriggerMode(e.target.value, false));
     document.getElementById('chkGpsCheck').addEventListener('change', (e) => {
       state.enableGpsCheck = e.target.checked;
+      saveGameSettings();
       showToast(e.target.checked ? '已開啟：須在車站 1 公里範圍內才能答題' : '已關閉 1 公里定位限制（可遠端答題）', 'info');
     });
     document.getElementById('btnCardTurtle').addEventListener('click', () => useSpecialCard('turtle'));
@@ -2322,6 +2325,7 @@ function doPost(e) {
     });
       document.getElementById('btnToggleToll').addEventListener('click', () => {
         state.enableToll = !state.enableToll;
+      saveGameSettings();
         updateTollUI();
         renderInspector();
         addLog('系統', '規則調整', '-', 0, state.enableToll ? '已開啟「收取過路費」規則' : '已關閉「收取過路費」規則（免付過路費）');
@@ -2424,7 +2428,25 @@ function doPost(e) {
       });
 
       updateSyncBadge();
-      // Handle ?team=<ID>&gas=<URL> exclusive team QR entry & auto-connect
+      function saveGameSettings() {
+      try {
+        localStorage.setItem('scout_monopoly_settings', JSON.stringify({
+          enableToll: state.enableToll,
+          enableGpsCheck: state.enableGpsCheck,
+          cardTriggerMode: state.cardTriggerMode,
+        }));
+      } catch (_) {}
+    }
+    function loadGameSettings() {
+      try {
+        const raw = JSON.parse(localStorage.getItem('scout_monopoly_settings') || '{}');
+        if (typeof raw.enableToll === 'boolean') state.enableToll = raw.enableToll;
+        if (typeof raw.enableGpsCheck === 'boolean') state.enableGpsCheck = raw.enableGpsCheck;
+        if (['both', 'board', 'manual', 'dice_random'].includes(raw.cardTriggerMode)) state.cardTriggerMode = raw.cardTriggerMode;
+      } catch (_) {}
+    }
+    loadGameSettings();
+    // Handle ?team=<ID>&gas=<URL> exclusive team QR entry & auto-connect
     const __params = new URLSearchParams(window.location.search);
     const __paramGas = __params.get('gas');
     const __paramTeam = (__params.get('team') || '').trim();
@@ -2483,6 +2505,9 @@ function doPost(e) {
       }
     }
     refillDeck('機會'); refillDeck('命運'); updateDeckCounts(); applyCardTriggerMode(state.cardTriggerMode, true);
+    const __chkGpsInit = document.getElementById('chkGpsCheck');
+    if (__chkGpsInit) __chkGpsInit.checked = state.enableGpsCheck;
+    if (typeof renderTollToggle === 'function') renderTollToggle();
     addLog('系統', '開局初始化', '起點｜童軍總部', 0, '雙北 12 站點載入完成，初始資金 NT$15,000');
       renderBoard();
       renderPlayers();
